@@ -5,7 +5,7 @@ import { CodeEditor } from '@/components/CodeEditor';
 import { ArrowRight, LinkExternal01, Plus } from '@untitledui/icons';
 import { ComboField } from '../../components/ComboField';
 import { AutonumberEditor } from '../metas/AutonumberEditor';
-import { FormulaInput, GroupInput, GROUP_TYPES, NOT_CALCULATED, renderTypeChoices } from '../metas/MetaParamsPanel';
+import { FormulaInput, GroupInput, LAYOUT_HINT, GROUP_TYPES, NOT_CALCULATED, renderTypeChoices } from '../metas/MetaParamsPanel';
 import type { ActionKind } from '../../lib/metaApi';
 import { cx } from '@/utils/cx';
 import { MetaLookupField } from '../metas/MetaLookupField';
@@ -18,7 +18,8 @@ import { Toggle } from '@/components/base/toggle/toggle';
 import { MENU_ICONS } from '../../render/AppView';
 import { IconPicker } from '../../components/IconPicker';
 import { HEIGHTS, WIDTHS } from '../../render/DashboardView';
-import { buttonValues, isGridLike, linkedType, type ActionNode, type ActionValues, type ParamNode, type ParamValues, type ScreenMeta, type StudioMode } from './tree';
+import { isLayout, LAYOUTS } from '../../lib/metaApi';
+import { buttonValues, isGridLike, linkedType, type ActionNode, type ActionValues, type ParamNode, type ParamValues, type ScreenMeta, type StudioMode, LAYOUT_NAMES, layoutKind } from './tree';
 import { t } from '@/i18n';
 import { BUTTON_WHEN_TIP } from '../../render/actionWhen';
 import { ACTION_CLASSES } from '../../render/actionClass';
@@ -258,6 +259,23 @@ export function ParamInspector({
       </Button>
     ) : null;
   const kind = { app: t('Menu item'), tabs: t('Tab'), datagrid: t('Column'), map: t('Field'), calendar: t('Field'), gantt: t('Field'), form: t('Field'), page: t('Widget'), dashboard: t('Chart') }[mode];
+
+  // A section, tabs…: only its name, what it draws and whether it shows.
+  if (isLayout(v)) {
+    return (
+      <Section title={t('Layout')}>
+        <Input label={t('Label')} size="sm" value={v.label_name ?? ''} onChange={(label_name) => onChange({ label_name: label_name || null })} />
+        <NativeSelect
+          label={t('Shown as')}
+          labelTooltip={t(LAYOUT_HINT)}
+          value={layoutKind(v)}
+          onChange={(e) => onChange({ render_type: e.target.value })}
+          options={LAYOUTS.map((k) => ({ value: k, label: t(LAYOUT_NAMES[k]) }))}
+        />
+        <Toggle end label={t('Shown')} isSelected={v.is_show !== false} onChange={(is_show) => onChange({ is_show })} />
+      </Section>
+    );
+  }
 
   return (
     <>

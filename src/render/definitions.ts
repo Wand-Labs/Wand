@@ -2,15 +2,17 @@ import { useEffect, useState } from 'react';
 import { fillTokens } from '../lib/sessionApi';
 import { ApiError } from '../lib/api';
 import { dataApi, onDataWrite, type DataRow } from '../lib/dataApi';
-import { metaApi, type Meta, type MetaAction, type MetaParam } from '../lib/metaApi';
+import { isLayout, metaApi, type Meta, type MetaAction, type MetaParam } from '../lib/metaApi';
 import { workflowApi, type WorkflowDef } from '../lib/workflowApi';
 import { glApi } from '../lib/glApi';
 import { t } from '@/i18n';
 
 export interface MetaDef {
   meta: Meta;
-  /** Params as a tree, ordered. */
+  /** Params as a tree, ordered; a form's fields without what lays them out, in the order it shows them. */
   params: MetaParam[];
+  /** A form's params with its sections, tabs… (isLayout), their fields inside. */
+  tree?: MetaParam[];
 }
 
 /*
@@ -31,12 +33,16 @@ export function clearRenderCache() {
   lookups.clear();
 }
 
+/** The fields in a tree of sections, tabs…: what is inside a hidden one is hidden. */
+const fieldsOf = (tree: MetaParam[], hidden = false): MetaParam[] =>
+  tree.flatMap((p) => (isLayout(p) ? fieldsOf(p.children ?? [], hidden || !p.is_show) : [hidden ? { ...p, is_show: false } : p]));
+
 /** One meta and its params, from the session cache (loaded once). */
 export function loadDef(id: number): Promise<MetaDef> {
   let p = defs.get(id);
   if (!p) {
     // Screens show names and labels in the user's language (see languageApi).
-    p = Promise.all([metaApi.get(id, true), metaApi.params(id, true, true)]).then(([meta, params]) => ({ meta, params }));
+    p = Promise.all([metaApi.get(id, true), metaApi.params(id, true, true, true)]).then(([meta, tree]) => ({ meta, params: fieldsOf(tree), tree }));
     p.catch(() => defs.delete(id));
     defs.set(id, p);
   }

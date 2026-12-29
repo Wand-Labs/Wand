@@ -200,6 +200,11 @@ export interface MetaParam {
   children?: MetaParam[];
 }
 
+/** What a param of data_type "layout" draws (its render_type): it holds fields and others like it, and no value. */
+export const LAYOUTS = ["section", "tabs", "sidebar", "columns"] as const;
+export type LayoutKind = (typeof LAYOUTS)[number];
+export const isLayout = (p: { data_type?: string | null }) => p.data_type === "layout";
+
 export type MetaInput = Partial<
   Omit<Meta, "id" | "type" | "ref_meta" | "params_count" | "widget" | "tags">
 > & {
@@ -329,10 +334,10 @@ export const metaApi = {
     api<Tag>(`/tags/${id}`, { method: "PUT", body: JSON.stringify(input) }),
   removeTag: (id: number) => api<null>(`/tags/${id}`, { method: "DELETE" }),
 
-  /** effective: what a screen shows with (a grid that reuses another gets the merged params); without it, the meta's own, as the builder edits them. */
-  params: (metaId: number, effective = false, translated = false) =>
+  /** layout: a form's sections, tabs… too, their fields inside (else the fields alone). effective: what a screen shows with (a grid that reuses another gets the merged params); without it, the meta's own, as the builder edits them. */
+  params: (metaId: number, effective = false, translated = false, layout = false) =>
     api<MetaParam[]>(
-      `/metas/${metaId}/params${effective || translated ? `?${[effective && "effective=1", translated && "translated=1"].filter(Boolean).join("&")}` : ""}`,
+      `/metas/${metaId}/params${effective || translated || layout ? `?${[effective && "effective=1", translated && "translated=1", layout && "layout=1"].filter(Boolean).join("&")}` : ""}`,
     ),
   /** batchRef: see ApiOptions (its id for later writes of the same saveTogether). */
   createParam: (metaId: number, input: MetaParamInput, batchRef?: string) =>

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { ArrowLeft, ArrowRight, Check, CheckCircle, ClockRewind, Plus, Printer } from '@untitledui/icons';
 import { Tab, TabList, TabPanel, Tabs } from '@/components/application/tabs/tabs';
 import { cx } from '@/utils/cx';
@@ -8,7 +8,7 @@ import { RecordHistory } from './RecordHistory';
 import { ApiError } from '../lib/api';
 import { dataApi, type DataRow } from '../lib/dataApi';
 import type { ProcessRun } from '../lib/processFlowApi';
-import type { MetaParam } from '../lib/metaApi';
+import { isLayout, type MetaParam } from '../lib/metaApi';
 import { Alert } from '../components/ui';
 import { Button } from '@/components/base/buttons/button';
 import { ComboField } from '../components/ComboField';
@@ -45,7 +45,7 @@ import { CheckIcon } from '../components/animated-icons/CheckIcon';
 import type { AnimatedIconHandle } from '../components/animated-icons/BellIcon';
 import { t } from '@/i18n';
 import { useFormShortcuts, type FormShortcut } from './formShortcuts';
-import { FORM_GRID, FORM_ROW, formSpan } from './fieldWidth';
+import { FORM_GRID, FORM_ROW, formSpan, widthOf } from './fieldWidth';
 
 /** A field's place in the form grid: its width (json_config.width), else the whole row when its type needs it. */
 const span = (f: MetaParam) =>
@@ -373,6 +373,8 @@ export function FormView({
     setSaved(false);
     const state = { ...latest.current, values: { ...latest.current.values, ...fill, [field]: value } };
     adopt(state);
+    // A field marked wrong is invalid to the browser, which then stops the next save: its error goes as it is changed.
+    if (fieldErrors[field]) setFieldErrors(({ [field]: _fixed, ...rest }) => rest);
     if (typing) {
       typed.current.add(field); // json_config.event_on 'blur': the script waits for commit()
       return;
@@ -457,9 +459,11 @@ export function FormView({
   // The form's layout (json_config.layout): its fields and details in groups (their
   // json_config.group), as titled sections, tabs, a sidebar of sections (one shown at a time) or
   // wizard steps. Without groups it is one grid.
+  // Params that lay fields out (isLayout) nest inside those, or stand on their own without a layout.
   const layout = LAYOUTS.find((l) => l === config.layout) ?? null;
-  const groups = layout ? formGroups(fields.filter((f) => !hidden.has(f.field_path)), shown.nodes) : [];
-  const grouped = groups.length > 1 || (groups.length === 1 && groups[0].name !== '');
+  const items = layItems(def.tree ?? def.params, new Map(fields.filter((f) => !hidden.has(f.field_path)).map((f) => [f.id, f])), new Map(shown.nodes.map((n) => [n.detail.id, n])));
+  const groups = layout ? formGroups(items) : [];
+  const grouped = groups.length > 1 || (groups.length === 1 && groups[0].key !== '');
   const active = Math.min(step, Math.max(0, groups.length - 1));
   // A wizard step before the last: Next instead of the save buttons.
   const midStep = grouped && layout === 'wizard' && active < groups.length - 1;
@@ -573,8 +577,8 @@ export function FormView({
     else submit(kind === 'add' && canAdd ? 'add' : 'save');
   };
 
-  /** One field of the form, in the grid. */
-  const renderField = (given: MetaParam) => {
+  /** One field of the form, in the grid. narrow: inside columns, where a field without a width of its own takes the whole row. */
+  const renderField = (given: MetaParam, narrow = false) => {
     const f = requiredBy[given.field_path] === undefined ? given : { ...given, is_required: requiredBy[given.field_path] };
     const auto = autonumberOf(f);
     const next = recordId ? undefined : nextNumbers[f.field_path];
@@ -582,7 +586,7 @@ export function FormView({
     return (
       <div
         key={f.field_path}
-        className={span(f)}
+        className={narrow && !widthOf(f) ? FORM_ROW : span(f)}
         // click(…) / dblclick(…) in On change: clicks on a field run it (a button field runs click itself, on press).
         onClick={f.data_type !== 'button' && usesClicks(scripts.event, 'click') ? () => runEvent(f.field_path, latest.current.values[f.field_path] ?? '', latest.current, 'click') : undefined}
         onDoubleClick={usesClicks(scripts.event, 'dblclick') ? () => runEvent(f.field_path, latest.current.values[f.field_path] ?? '', latest.current, 'dblclick') : undefined}
@@ -681,12 +685,48 @@ export function FormView({
   };
 
   /** Fields and details as the form's grid (four columns: fields take a quarter, half or whole row). */
-  const fieldGrid = (fs: MetaParam[], nodes: DetailNode[]) => (
-    <div className={`grid gap-x-4 gap-y-4 ${FORM_GRID}`}>
-      {fs.map(renderField)}
-      {nodes.map(detailSection)}
+  const fieldGrid = (own: LayItem[], narrow: boolean) => (
+    <div key={own[0].param.id} className={`grid gap-x-4 gap-y-4 ${FORM_GRID}`}>
+      {own.filter((i) => !i.node).map((i) => renderField(i.param, narrow))}
+      {own.flatMap((i) => (i.node ? [detailSection(i.node)] : []))}
     </div>
   );
+  /** Fields, and sections, tabs… among them, one under another; the fields between two of those share a grid. */
+  const renderItems = (list: LayItem[], narrow = false): ReactNode => {
+    const blocks = runs(list).map((run) => (run[0].items ? layoutBlock(run[0], narrow) : fieldGrid(run, narrow)));
+    return blocks.length === 1 ? blocks[0] : <div className="space-y-6">{blocks}</div>;
+  };
+  const layoutBlock = (item: LayItem, narrow: boolean): ReactNode => {
+    const inside = item.items!;
+    const name = nameOf(item.param);
+    switch (item.param.render_type) {
+      case 'tabs':
+      case 'sidebar':
+        return (
+          <OwnTabs key={item.param.id} side={item.param.render_type === 'sidebar'} label={name} panes={formGroups(inside)} errors={fieldErrors}>
+            {(g) => renderItems(g.items, narrow)}
+          </OwnTabs>
+        );
+      case 'columns':
+        // Each thing in it is a column: a section with its fields, or one field.
+        return (
+          <div key={item.param.id} role="group" aria-label={name} className={cx('grid items-start gap-x-8 gap-y-6', COLUMNS[Math.min(inside.length, 4)])}>
+            {inside.map((i) => (
+              <div key={i.param.id} className="min-w-0">
+                {renderItems([i], true)}
+              </div>
+            ))}
+          </div>
+        );
+      default:
+        return (
+          <section key={item.param.id} aria-label={name}>
+            {item.param.label_name && <h3 className="mb-4 border-b border-secondary pb-2 text-md font-semibold text-primary">{item.param.label_name}</h3>}
+            {renderItems(inside, narrow)}
+          </section>
+        );
+    }
+  };
   const groupName = (g: FormGroup) => g.name || t('General');
 
   const form = (
@@ -717,57 +757,24 @@ export function FormView({
         ))}
 
         {!grouped ? (
-          fieldGrid(
-            fields.filter((f) => !hidden.has(f.field_path)),
-            shown.nodes,
-          )
+          items.length > 0 && renderItems(items)
         ) : layout === 'sections' ? (
           <div className="space-y-8">
             {groups.map((g) => (
-              <section key={g.name} aria-label={groupName(g)}>
+              <section key={g.key} aria-label={groupName(g)}>
                 <h3 className="mb-4 border-b border-secondary pb-2 text-md font-semibold text-primary">{groupName(g)}</h3>
-                {fieldGrid(g.fields, g.nodes)}
+                {renderItems(g.items)}
               </section>
             ))}
           </div>
-        ) : layout === 'tabs' ? (
-          <Tabs selectedKey={String(active)} onSelectionChange={(k) => goTo(Number(k))}>
-            <TabList type="underline" size="sm" aria-label={title(def.meta)} className="mb-5">
-              {groups.map((g, i) => (
-                <Tab key={g.name} id={String(i)}>
-                  {groupName(g)}
-                  {groupHasError(g, fieldErrors) && <span className="size-1.5 rounded-full bg-error-solid" role="img" aria-label={t('Has errors')} />}
-                </Tab>
-              ))}
-            </TabList>
-            {groups.map((g, i) => (
-              <TabPanel key={g.name} id={String(i)}>
-                {fieldGrid(g.fields, g.nodes)}
-              </TabPanel>
-            ))}
-          </Tabs>
-        ) : layout === 'sidebar' ? (
-          // The sections listed down the side; only the picked one's fields are shown.
-          <Tabs orientation="vertical" selectedKey={String(active)} onSelectionChange={(k) => goTo(Number(k))} className="flex flex-col gap-4 sm:flex-row sm:items-start sm:gap-8">
-            <TabList type="button-gray" size="sm" aria-label={title(def.meta)} className="w-full shrink-0 sm:sticky sm:top-0 sm:w-44">
-              {groups.map((g, i) => (
-                <Tab key={g.name} id={String(i)} className="w-full justify-between">
-                  {groupName(g)}
-                  {groupHasError(g, fieldErrors) && <span className="size-1.5 rounded-full bg-error-solid" role="img" aria-label={t('Has errors')} />}
-                </Tab>
-              ))}
-            </TabList>
-            {groups.map((g, i) => (
-              <TabPanel key={g.name} id={String(i)} className="min-w-0 flex-1">
-                <h3 className="mb-4 border-b border-secondary pb-2 text-md font-semibold text-primary">{groupName(g)}</h3>
-                {fieldGrid(g.fields, g.nodes)}
-              </TabPanel>
-            ))}
-          </Tabs>
+        ) : layout === 'tabs' || layout === 'sidebar' ? (
+          <FormTabs side={layout === 'sidebar'} label={title(def.meta)} panes={groups} active={active} onPick={goTo} errors={fieldErrors}>
+            {(g) => renderItems(g.items)}
+          </FormTabs>
         ) : (
           <div className="space-y-6">
             <WizardSteps groups={groups.map(groupName)} active={active} reached={reached} errors={groups.map((g) => groupHasError(g, fieldErrors))} onPick={setStep} />
-            <section aria-label={groupName(groups[active])}>{fieldGrid(groups[active].fields, groups[active].nodes)}</section>
+            <section aria-label={groupName(groups[active])}>{renderItems(groups[active].items)}</section>
           </div>
         )}
       </div>
@@ -863,7 +870,7 @@ export function FormView({
 
   return (
     // Opened from an app's menu, the form sits in the middle of the page.
-    <div className={`${details.some((d) => !isOneToOne(d)) ? 'max-w-6xl' : 'max-w-3xl'} ${appMetaId ? 'mx-auto' : ''} rounded-xl bg-primary shadow-md dark:shadow-[0_4px_16px_-4px_rgb(255_255_255/0.07)]`}>
+    <div className={`${details.some((d) => !isOneToOne(d)) || hasWide(items) ? 'max-w-6xl' : 'max-w-3xl'} ${appMetaId ? 'mx-auto' : ''} rounded-xl bg-primary shadow-md dark:shadow-[0_4px_16px_-4px_rgb(255_255_255/0.07)]`}>
       <div className="border-b border-secondary px-4 py-4 sm:px-5">
         <h2 className="text-lg font-semibold text-primary">
           <BlurWords text={title(def.meta)} />
@@ -881,40 +888,125 @@ export function FormView({
 
 const LAYOUTS = ['sections', 'tabs', 'sidebar', 'wizard'] as const;
 
-/** A group of a form's fields and details (their json_config.group; '' for those without one). */
+/** One thing a form draws: a field, a detail (node), or a section, tabs… with what is inside it (items). */
+interface LayItem {
+  param: MetaParam;
+  node?: DetailNode;
+  items?: LayItem[];
+}
+
+/** The form's tree with only the fields and details shown now (by id); a section with none of them is left out. */
+function layItems(tree: MetaParam[], fields: Map<number, MetaParam>, nodes: Map<number, DetailNode>): LayItem[] {
+  return tree.flatMap((p): LayItem[] => {
+    if (isLayout(p)) {
+      const items = layItems(p.children ?? [], fields, nodes);
+      return items.length ? [{ param: p, items }] : [];
+    }
+    const node = nodes.get(p.id);
+    if (node) return [{ param: p, node }];
+    const field = fields.get(p.id);
+    return field ? [{ param: field }] : [];
+  });
+}
+
+const nameOf = (p: MetaParam) => p.label_name || p.param_name;
+
+/** Neighbouring fields and details together; each section, tabs… by itself. */
+function runs(items: LayItem[]): LayItem[][] {
+  const out: LayItem[][] = [];
+  for (const item of items) {
+    const last = out.at(-1);
+    if (last && !item.items && !last[0].items) last.push(item);
+    else out.push([item]);
+  }
+  return out;
+}
+
+/** Whether columns or a sidebar are anywhere in it: they need a wider form. */
+const hasWide = (items: LayItem[]): boolean => items.some((i) => i.items && (i.param.render_type === 'columns' || i.param.render_type === 'sidebar' || hasWide(i.items)));
+
+const COLUMNS: Record<number, string> = { 1: '', 2: 'sm:grid-cols-2', 3: 'sm:grid-cols-2 lg:grid-cols-3', 4: 'sm:grid-cols-2 lg:grid-cols-4' };
+
+/** A titled part of a form: a tab, a sidebar entry, a wizard step or a section. */
 interface FormGroup {
+  /** '' for the fields in no group. */
+  key: string;
   name: string;
+  items: LayItem[];
+  /** Every field and detail in it, however deep. */
   fields: MetaParam[];
   nodes: DetailNode[];
 }
 
 const groupOf = (p: MetaParam) => (typeof p.json_config?.group === 'string' ? p.json_config.group.trim() : '');
 
-/** Fields and details in groups, in the order of their params; those without a group come first. */
-function formGroups(fields: MetaParam[], nodes: DetailNode[]): FormGroup[] {
-  const items = [...fields.map((f) => ({ param: f, node: null })), ...nodes.map((n) => ({ param: n.detail, node: n }))].sort((a, b) => a.param.order_number - b.param.order_number);
-  const byName = new Map<string, FormGroup>();
-  if (items.some((i) => groupOf(i.param) === '')) byName.set('', { name: '', fields: [], nodes: [] });
-  for (const { param, node } of items) {
-    const name = groupOf(param);
-    if (!byName.has(name)) byName.set(name, { name, fields: [], nodes: [] });
-    if (node) byName.get(name)!.nodes.push(node);
-    else byName.get(name)!.fields.push(param);
+/**
+ * What tabs, a sidebar or steps show one at a time: each section (or tabs, columns…) in it, and the
+ * fields among them by their json_config.group; those without a group come first.
+ */
+function formGroups(items: LayItem[]): FormGroup[] {
+  const byKey = new Map<string, { name: string; items: LayItem[] }>();
+  if (items.some((i) => !i.items && groupOf(i.param) === '')) byKey.set('', { name: '', items: [] });
+  for (const item of items) {
+    if (item.items) {
+      // A section's title is its tab's: only what is inside shows under it.
+      const section = !['tabs', 'sidebar', 'columns'].includes(item.param.render_type ?? '');
+      byKey.set(`#${item.param.id}`, { name: nameOf(item.param), items: section ? item.items : [item] });
+      continue;
+    }
+    const name = groupOf(item.param);
+    if (!byKey.has(name)) byKey.set(name, { name, items: [] });
+    byKey.get(name)!.items.push(item);
   }
   // Those without a group show as General: a group named so takes them in, first, rather than
   // making two groups of the same name.
-  const ungrouped = byName.get('');
-  const general = [...byName.values()].find((g) => g.name !== '' && [t('General'), 'General'].some((n) => n.toLowerCase() === g.name.toLowerCase()));
+  const ungrouped = byKey.get('');
+  const general = [...byKey].find(([key, g]) => key !== '' && !key.startsWith('#') && [t('General'), 'General'].some((n) => n.toLowerCase() === g.name.toLowerCase()));
   if (ungrouped && general) {
-    const byOrder = (a: MetaParam, b: MetaParam) => a.order_number - b.order_number;
-    byName.delete(general.name);
-    byName.set('', {
-      name: general.name,
-      fields: [...ungrouped.fields, ...general.fields].sort(byOrder),
-      nodes: [...ungrouped.nodes, ...general.nodes].sort((a, b) => byOrder(a.detail, b.detail)),
-    });
+    byKey.delete(general[0]);
+    ungrouped.name = general[1].name;
+    ungrouped.items = items.filter((i) => ungrouped.items.includes(i) || general[1].items.includes(i));
   }
-  return [...byName.values()];
+  const leaves = (list: LayItem[]): LayItem[] => list.flatMap((i) => (i.items ? leaves(i.items) : [i]));
+  return [...byKey].map(([key, g]) => {
+    const all = leaves(g.items);
+    return { key, ...g, fields: all.filter((i) => !i.node).map((i) => i.param), nodes: all.flatMap((i) => i.node ?? []) };
+  });
+}
+
+/** A form's parts as tabs, or listed down the side (then the shown one has its title too). */
+function FormTabs({ side, label, panes, active, onPick, errors, children }: { side: boolean; label: string; panes: FormGroup[]; active: number; onPick: (i: number) => void; errors: Record<string, string[]>; children: (pane: FormGroup) => ReactNode }) {
+  return (
+    <Tabs orientation={side ? 'vertical' : 'horizontal'} selectedKey={String(active)} onSelectionChange={(k) => onPick(Number(k))} className={side ? 'flex flex-col gap-4 sm:flex-row sm:items-start sm:gap-8' : undefined}>
+      <TabList type={side ? 'button-gray' : 'underline'} size="sm" aria-label={label} className={side ? 'w-full shrink-0 sm:sticky sm:top-0 sm:w-44' : 'mb-5'}>
+        {panes.map((g, i) => (
+          <Tab key={g.key} id={String(i)} className={side ? 'w-full justify-between' : undefined}>
+            {g.name || t('General')}
+            {groupHasError(g, errors) && <span className="size-1.5 rounded-full bg-error-solid" role="img" aria-label={t('Has errors')} />}
+          </Tab>
+        ))}
+      </TabList>
+      {panes.map((g, i) => (
+        <TabPanel key={g.key} id={String(i)} className={side ? 'min-w-0 flex-1' : undefined}>
+          {side && <h3 className="mb-4 border-b border-secondary pb-2 text-md font-semibold text-primary">{g.name || t('General')}</h3>}
+          {children(g)}
+        </TabPanel>
+      ))}
+    </Tabs>
+  );
+}
+
+/** Tabs or a sidebar placed inside a form: they keep which one is open, and open the first with an error after a save. */
+function OwnTabs({ panes, errors, ...rest }: { side: boolean; label: string; panes: FormGroup[]; errors: Record<string, string[]>; children: (pane: FormGroup) => ReactNode }) {
+  const [open, setOpen] = useState('');
+  const at = Math.max(0, panes.findIndex((g) => g.key === open));
+  useEffect(() => {
+    if (groupHasError(panes[at], errors)) return;
+    const bad = panes.find((g) => groupHasError(g, errors));
+    if (bad) setOpen(bad.key);
+    // Only when a save or a step finds errors, not as tabs are picked.
+  }, [errors]);
+  return <FormTabs {...rest} panes={panes} errors={errors} active={at} onPick={(i) => setOpen(panes[i].key)} />;
 }
 
 /** Whether an error belongs to a field of the group, or to a detail of it or one of its lines. */

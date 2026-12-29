@@ -69,6 +69,7 @@ import {
   paletteFor,
   reachable,
   removeNode,
+  takeOff,
   screenKey,
   screenSnapshot,
   siblingsOf,
@@ -315,7 +316,7 @@ export default function StudioPage() {
           const page = await pageApi.get(metaId);
           addLoaded({ key, id: metaId, type, meta: screenMeta(m), nodes: [], page: fromItems(page.items, metaId) });
         } else {
-          const [params, actions] = await Promise.all([metaApi.params(metaId), isGridLike(type) ? metaApi.actions(metaId) : Promise.resolve([])]);
+          const [params, actions] = await Promise.all([metaApi.params(metaId, false, false, true), isGridLike(type) ? metaApi.actions(metaId) : Promise.resolve([])]);
           addLoaded({ key, id: metaId, type, meta: screenMeta(m), nodes: [...fromParams(params), ...fromActions(actions)] });
         }
       } catch (err) {
@@ -383,7 +384,7 @@ export default function StudioPage() {
 
   function removeSelected() {
     if (!doc || !selected) return;
-    setNodes(removeNode(nodes, selected));
+    setNodes(takeOff(nodes, selected));
     setSelected(null);
   }
 

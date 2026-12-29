@@ -198,7 +198,7 @@ export async function addComponent(
     }
     return { kind: "toolbar", actions };
   }
-  const params = await metaApi.params(metaId);
+  const params = await metaApi.params(metaId, false, false, true);
   const flat = (list: MetaParam[]): MetaParam[] =>
     list.flatMap((p) => [p, ...flat(p.children ?? [])]);
   const made = item.make({

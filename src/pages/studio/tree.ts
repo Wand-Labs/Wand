@@ -26,8 +26,11 @@ import {
   Trash01,
   Type01,
   Zap,
+  Columns02,
+  LayoutLeft,
+  LayoutTop,
 } from '@untitledui/icons';
-import type { ActionKind, Meta, MetaAction, MetaOption, MetaParam } from '../../lib/metaApi';
+import { isLayout, LAYOUTS, type LayoutKind, type ActionKind, type Meta, type MetaAction, type MetaOption, type MetaParam } from '../../lib/metaApi';
 import type { StructureAction, StructureItem, StructureScreen } from '../../lib/studioApi';
 import { toInput, type PageDraft } from '../metas/PageDesigner';
 import { t } from '@/i18n';
@@ -135,6 +138,15 @@ export function removeNode(nodes: StudioNode[], key: string): StudioNode[] {
   return nodes.filter((n) => n.key !== key).map((n) => ({ ...n, children: removeNode(n.children, key) }));
 }
 
+/** Takes a node off for good; what a form's section, tabs… held stays, in its place (the server does the same). */
+export function takeOff(nodes: StudioNode[], key: string): StudioNode[] {
+  const n = findNode(nodes, key);
+  const at = locateNode(nodes, key);
+  const rest = removeNode(nodes, key);
+  if (!n || !at || n.kind !== 'param' || !isLayout(n.values)) return rest;
+  return n.children.reduce((list, c, i) => insertNode(list, at.parent, at.index + i, c), rest);
+}
+
 export function insertNode(nodes: StudioNode[], parent: string | null, index: number, item: StudioNode): StudioNode[] {
   if (parent === null) return [...nodes.slice(0, index), item, ...nodes.slice(index)];
   return nodes.map((n) =>
@@ -156,6 +168,11 @@ export function duplicateNode(n: StudioNode, taken: Set<string>): StudioNode {
   return { ...n, key: newKey(), id: undefined, values: { ...n.values, field_path: field, param_name: field }, children: n.children.map((c) => duplicateNode(c, taken)) };
 }
 
+export const LAYOUT_NAMES: Record<LayoutKind, string> = { section: 'Section', tabs: 'Tabs', sidebar: 'Sidebar', columns: 'Columns' };
+export const LAYOUT_ICONS: Record<LayoutKind, FC<{ className?: string }>> = { section: Rows01, tabs: LayoutTop, sidebar: LayoutLeft, columns: Columns02 };
+/** What a layout param draws; a section when it doesn't say. */
+export const layoutKind = (v: { render_type?: string | null }): LayoutKind => LAYOUTS.find((k) => k === v.render_type) ?? 'section';
+
 /** Every field name in the tree, so new ones don't clash. */
 export function fieldNames(nodes: StudioNode[], into = new Set<string>()): Set<string> {
   for (const n of nodes) {
@@ -173,10 +190,10 @@ export function uniqueField(base: string, taken: Set<string>): string {
   return name;
 }
 
-/** May this node hold others? Menu groups (items that open nothing) do. */
-export const isContainer = (mode: StudioMode, n: StudioNode) => mode === 'app' && n.kind === 'param' && !n.values.ref_meta_id && !n.refKey;
+/** May this node hold others? Menu groups (items that open nothing) and a form's sections, tabs… do. */
+export const isContainer = (mode: StudioMode, n: StudioNode) => n.kind === 'param' && (mode === 'app' ? !n.values.ref_meta_id && !n.refKey : mode === 'form' && isLayout(n.values));
 
-export const MAX_DEPTH: Record<StudioMode, number> = { app: 3, datagrid: 0, form: 0, tabs: 0, page: 0, dashboard: 0, map: 0, calendar: 0, gantt: 0 };
+export const MAX_DEPTH: Record<StudioMode, number> = { app: 3, datagrid: 0, form: 8, tabs: 0, page: 0, dashboard: 0, map: 0, calendar: 0, gantt: 0 };
 
 export const paramsOf = (nodes: StudioNode[]) => nodes.filter((n): n is ParamNode => n.kind === 'param');
 export const actionsOf = (nodes: StudioNode[]) => nodes.filter((n): n is ActionNode => n.kind === 'action');
@@ -515,7 +532,18 @@ export function paletteFor(mode: StudioMode): PaletteItem[] {
           return made ? { node: { ...node, refKey: made.key }, screen: made } : { node };
         },
       }));
-      if (mode === 'form') return fields;
+      if (mode === 'form')
+        return [
+          ...LAYOUTS.map<PaletteItem>((kind) => ({
+            id: `layout-${kind}`,
+            group: t('Layout'),
+            label: t(LAYOUT_NAMES[kind]),
+            hint: t('Holds fields'),
+            icon: LAYOUT_ICONS[kind],
+            make: ({ taken }) => ({ node: param(taken, kind, { label_name: t(LAYOUT_NAMES[kind]), data_type: 'layout', render_type: kind }) }),
+          })),
+          ...fields,
+        ];
       return [
         ...fields,
         ...BUTTON_KINDS.map<PaletteItem>((b) => ({

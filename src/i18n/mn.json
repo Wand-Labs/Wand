@@ -3728,5 +3728,12 @@
   "Add to {name}": "{name}-д нэмэх",
   "Add a column…": "Багана нэмэх…",
   "{n} different values": "{n} өөр утга",
-  "Only the first {n} rows are shown. The totals cover every record.": "Эхний {n} мөрийг харуулав. Нийт дүнд бүх бичлэг орсон."
+  "Only the first {n} rows are shown. The totals cover every record.": "Эхний {n} мөрийг харуулав. Нийт дүнд бүх бичлэг орсон.",
+  "Section": "Хэсэг",
+  "Holds fields": "Талбар багтаана",
+  "Drop fields here": "Талбараа энд тавина уу",
+  "Drop sections or fields here": "Хэсэг эсвэл талбараа энд тавина уу",
+  "{name} (holds fields)": "{name} (талбар багтаана)",
+  "What is inside it stays on the form, one level up.": "Доторх зүйлс нь маягт дээр нэг түвшин дээшилж үлдэнэ.",
+  "Section: a titled part. Tabs and sidebar: each section inside is one tab. Columns: each thing inside is one column. Any of them goes inside any other.": "Хэсэг: гарчигтай хэсэг. Таб ба хажуугийн цэс: доторх хэсэг бүр нэг таб болно. Багана: доторх зүйл бүр нэг багана болно. Аль нь ч нөгөөгийнхөө дотор орж болно."
 }
