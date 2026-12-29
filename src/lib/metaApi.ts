@@ -369,6 +369,8 @@ export const metaApi = {
     api<MetaAction[]>(
       `/metas/${gridId}/actions${effective || translated ? `?${[effective && "effective=1", translated && "translated=1"].filter(Boolean).join("&")}` : ""}`,
     ),
+  /** What a service button can do (admins only). */
+  serviceActions: () => api<ServiceOperation[]>('/service-actions'),
   createAction: (gridId: number, input: MetaActionInput) =>
     api<MetaAction>(`/metas/${gridId}/actions`, {
       method: "POST",
@@ -401,12 +403,14 @@ export type ActionKind =
   | "custom"
   | "import"
   | "stage_query"
-  | "consolidate";
+  | "consolidate"
+  | "service";
 
 /**
  * One toolbar button of a datagrid (backend: meta_actions). form_meta_id is the form it
  * opens (for delete, the form whose table loses the row; for import, the excel_import meta
- * that loads the file); get_meta_id decides the values
+ * that loads the file; for service, the form whose table the row is in, json_config.service
+ * naming what it does with an outside service: App\Support\ServiceActions); get_meta_id decides the values
  * that form opens with. json_config.params maps the get's named parameters to fields of
  * the selected row; json_config.when, the rows the button is there for.
  */
@@ -424,9 +428,16 @@ export interface MetaAction {
   order_number: number;
   /** params: see above; when: criteria on the row's fields, the button is there only for rows that meet it (render/actionWhen). */
   /** open_in: where its form opens, as a drilldown's (a modal when not given). */
-  json_config: { params?: Record<string, string>; when?: string | null; open_in?: 'modal' | 'drawer' | 'page' | null; class?: string | null } | null;
+  json_config: { params?: Record<string, string>; service?: string | null; when?: string | null; open_in?: 'modal' | 'drawer' | 'page' | null; class?: string | null } | null;
   form?: MetaRef | null;
   get?: MetaRef | null;
+}
+
+/** One thing a service button can do with an outside service. */
+export interface ServiceOperation {
+  key: string;
+  label: string;
+  needs_row: boolean;
 }
 
 export type MetaActionInput = Partial<

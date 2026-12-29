@@ -12,6 +12,7 @@ import { primaryKey, title, useActions } from './definitions';
 import { drilldownOf, drillParams, useDrilldown } from './drilldown';
 import type { Filters } from './GridFilters';
 import { abilityOf, actionParams, ActionDialog, iconOf, ImportDialog, StageQueryDialog, type Running } from './GridView';
+import { ServiceDialog } from './ServiceDialog';
 import { t } from '@/i18n';
 
 /**
@@ -141,7 +142,16 @@ export function useRecordActions({
           onClose={(ran) => (ran ? done() : setRunning(null))}
         />
       )}
-      {running && formId && running.action.action !== 'import' && running.action.action !== 'stage_query' && (
+      {running && running.action.action === 'service' && (
+        <ServiceDialog
+          action={running.action}
+          gridId={running.action.grid_meta_id}
+          recordId={running.action.needs_row && running.row ? String(running.row[key]) : null}
+          rowName={rowName(running.row)}
+          onClose={(ran) => (ran ? done() : setRunning(null))}
+        />
+      )}
+      {running && formId && !['import', 'stage_query', 'service'].includes(running.action.action) && (
         <ActionDialog
           running={running}
           formId={formId}

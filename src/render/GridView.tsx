@@ -35,6 +35,7 @@ import {
   Upload01,
   Zap,
   GitMerge,
+  Link01,
   ArrowDownLeft,
   Calculator,
   CheckDone01,
@@ -67,6 +68,7 @@ import { useFillHeight } from "./useFillHeight";
 import { ColumnResizer, gridWidthsKey, readColumnWidths, saveColumnWidths } from "./columnWidths";
 import { ContextMenu, pointOf, type MenuEntry, type MenuPoint } from "../components/ContextMenu";
 import { ConfirmDialog, Drawer, Modal } from "../components/Modal";
+import { ServiceDialog } from "./ServiceDialog";
 import { ShareRecord } from "../components/messenger/ShareRecord";
 import type { SharedRecord } from "../lib/chatApi";
 import { FILE_TYPES } from "../lib/contentApi";
@@ -157,6 +159,7 @@ const kindIcons: Record<MetaAction["action"], FC<{ className?: string }>> = {
   import: Upload01,
   stage_query: Zap,
   consolidate: GitMerge,
+  service: Link01,
 };
 export const iconOf = (a: MetaAction) =>
   (a.icon_cls && actionIcons[a.icon_cls]) || kindIcons[a.action];
@@ -539,6 +542,7 @@ export const abilityOf: Record<MetaAction["action"], Ability> = {
   import: "create",
   stage_query: "edit",
   consolidate: "create",
+  service: "edit",
 };
 
 /**
@@ -2132,9 +2136,23 @@ export function GridView({
           />
         )}
 
+      {running && running.action.action === "service" && (
+        <ServiceDialog
+          action={running.action}
+          gridId={running.action.grid_meta_id}
+          recordId={running.action.needs_row && running.row ? String(running.row[key]) : null}
+          rowName={rowName(running.row)}
+          onClose={(ran) => {
+            setRunning(null);
+            if (ran) setReload((n) => n + 1);
+          }}
+        />
+      )}
+
       {running &&
         running.action.action !== "import" &&
         running.action.action !== "stage_query" &&
+        running.action.action !== "service" &&
         running.action.form_meta_id && (
           <ActionDialog
             running={running}

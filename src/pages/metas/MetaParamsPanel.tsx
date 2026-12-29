@@ -55,6 +55,7 @@ function saveRowsView(view: RowsView) {
 const RENDER_TYPES: [string, string][] = [
   ['textarea', 'Text area: several lines'],
   ['email', 'Email: checked as an email address'],
+  ['secret', 'Secret: kept encrypted and never shown again'],
   ['money', 'Money: amount with 2 decimals'],
   ['select', 'Select: a list of options'],
   ['lookup', 'Lookup: picked from another meta'],

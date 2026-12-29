@@ -21,6 +21,7 @@ import { actionIcons } from '../../render/GridView';
 import { BUTTON_WHEN_TIP } from '../../render/actionWhen';
 import { ACTION_CLASSES, actionLook } from '../../render/actionClass';
 import { cx } from '@/utils/cx';
+import { useServiceOperations } from './useServiceOperations';
 
 import { SkeletonList } from '@/components/Skeletons';
 const KINDS: { value: ActionKind; label: string; hint: string }[] = [
@@ -31,6 +32,7 @@ const KINDS: { value: ActionKind; label: string; hint: string }[] = [
   { value: 'import', label: 'Import', hint: 'Loads an Excel file into a table through an Excel import meta.' },
   { value: 'stage_query', label: 'Stage query', hint: 'Runs a stage query; the get (or the picked row) fills its parameters first.' },
   { value: 'consolidate', label: 'Consolidate', hint: "Merges the picked rows into one new record of the form, lines included: each field by its Group (sum, avg, concat…). With a get, its rows for each picked record are merged." },
+  { value: 'service', label: 'Service', hint: 'Uses an outside service on the picked row: tests a connection, reads a bank’s statements…' },
 ];
 
 /** The kind of meta a button points at: a form, an Excel import or a stage query. */
@@ -52,12 +54,14 @@ interface ActionForm {
   when: string;
   /** json_config.open_in: where the form opens, as a drilldown's. */
   open_in: 'modal' | 'drawer' | 'page';
+  /** json_config.service: what a service button does (metaApi.serviceActions). */
+  service: string;
   /** json_config.class: its look (success, info, warning…); empty: the usual for its kind. */
   class: string;
 }
 
-/** Buttons that open their form (not delete, an import or a stage query) can say where it opens. */
-const opensForm = (kind: ActionKind) => kind !== 'delete' && targetOf(kind) === 'form';
+/** Buttons that open their form (not delete, an import, a stage query or a service) can say where it opens. */
+const opensForm = (kind: ActionKind) => kind !== 'delete' && kind !== 'service' && targetOf(kind) === 'form';
 
 function toForm(a: MetaAction | null, next: number): ActionForm {
   return {
@@ -73,6 +77,7 @@ function toForm(a: MetaAction | null, next: number): ActionForm {
     params: a?.json_config?.params ? JSON.stringify(a.json_config.params, null, 2) : '',
     when: a?.json_config?.when ?? '',
     open_in: a?.json_config?.open_in ?? 'modal',
+    service: a?.json_config?.service ?? '',
     class: a?.json_config?.class ?? '',
   };
 }
@@ -93,6 +98,7 @@ export function MetaActionsPanel({ meta, options }: { meta: Meta; options: MetaO
   const [deleting, setDeleting] = useState<MetaAction | null>(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
 
+  const services = useServiceOperations(form.action === 'service');
   const forms = options.filter((o) => o.type === 'form');
   const gets = options.filter((o) => o.type === 'get');
   const imports = options.filter((o) => o.type === 'excel_import');
@@ -136,10 +142,10 @@ export function MetaActionsPanel({ meta, options }: { meta: Meta; options: MetaO
         // Edit and Delete sit on each row, so they stay out of the toolbar (its ⋯ menu still has them).
         show_in_row: kind === 'edit' || kind === 'delete',
         show_in_toolbar: kind !== 'edit' && kind !== 'delete',
-        params: needsRow && !f.params ? '{\n  "id": "id"\n}' : kind === 'import' ? '' : f.params,
+        params: kind === 'service' ? '' : needsRow && !f.params ? '{\n  "id": "id"\n}' : kind === 'import' ? '' : f.params,
         // A form, an import and a stage query are different kinds of meta.
         form_meta_id: targetOf(kind) === targetOf(f.action) ? f.form_meta_id : '',
-        get_meta_id: kind === 'import' ? '' : f.get_meta_id,
+        get_meta_id: kind === 'import' || kind === 'service' ? '' : f.get_meta_id,
       };
     });
   }
@@ -169,7 +175,8 @@ export function MetaActionsPanel({ meta, options }: { meta: Meta; options: MetaO
         // A modal is the default, so it's left out.
         const openIn = opensForm(form.action) && form.open_in !== 'modal' ? form.open_in : null;
         const cls = form.class || null;
-        return params || when || openIn || cls ? { ...(params && { params }), ...(when && { when }), ...(openIn && { open_in: openIn }), ...(cls && { class: cls }) } : null;
+        const service = form.action === 'service' ? form.service : '';
+        return params || when || openIn || cls || service ? { ...(params && { params }), ...(when && { when }), ...(openIn && { open_in: openIn }), ...(cls && { class: cls }), ...(service && { service }) } : null;
       })(),
     };
     setSaving(true);
@@ -323,11 +330,23 @@ export function MetaActionsPanel({ meta, options }: { meta: Meta; options: MetaO
                     placeholder={t('Choose a form…')}
                     value={form.form_meta_id}
                     onChange={(v) => set('form_meta_id', v)}
-                    hint={fe('form_meta_id') ?? (form.action === 'delete' ? t('The row is removed from this form’s table.') : t('The form this button opens.'))}
+                    hint={fe('form_meta_id') ?? (form.action === 'delete' ? t('The row is removed from this form’s table.') : form.action === 'service' ? t('The form of the table the row is in.') : t('The form this button opens.'))}
                     items={metaChoices(forms)}
                   />
                 )}
-                {form.action !== 'delete' && form.action !== 'import' && (
+                {form.action === 'service' && (
+                  <NativeSelect
+                    label={t('What it does')}
+                    value={form.service}
+                    onChange={(e) => {
+                      const picked = services.find((s) => s.key === e.target.value);
+                      setForm((f) => ({ ...f, service: e.target.value, needs_row: picked?.needs_row ?? f.needs_row }));
+                    }}
+                    hint={fe('json_config.service')}
+                    options={[{ label: t('Choose…'), value: '' }, ...services.map((s) => ({ label: s.label, value: s.key }))]}
+                  />
+                )}
+                {!['delete', 'import', 'service'].includes(form.action) && (
                   <MetaLookupField
                     label={t('Get (opens with)')}
                     value={form.get_meta_id}
@@ -347,7 +366,7 @@ export function MetaActionsPanel({ meta, options }: { meta: Meta; options: MetaO
                   />
                 )}
               </div>
-              {form.action !== 'import' && (
+              {form.action !== 'import' && form.action !== 'service' && (
               <CodeEditor
                 language="json"
                 label={t('Parameters')}

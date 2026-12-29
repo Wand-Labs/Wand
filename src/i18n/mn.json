@@ -3700,5 +3700,16 @@
   "The journal lines could not be worked out.": "Журналын мөрийг тооцож чадсангүй.",
   "Recalculate": "Дахин тооцох",
   "The journal could not be loaded.": "Журналыг ачаалж чадсангүй.",
-  "The record's journal entry. Set Ref meta to a get meta: it gets the form's values as :params (e.g. :id, :debit_amount) and returns one row per journal line with account_id, debit_amount, credit_amount, customer_id, sub_number, description. The lines show under the form, can be changed, and save with the record as its gl_book entry. One per form; no table column needed.": "Бичлэгийн журналын бичилт. Ref meta-д get мета сонгоно: маягтын утгуудыг :params болгон авч (жишээ нь :id, :debit_amount), журналын мөр бүрт нэг мөр буцаана: account_id, debit_amount, credit_amount, customer_id, sub_number, description. Мөрүүд маягтын доор гарч, засагдаж болно, бичлэгтэй хамт gl_book бичилт болж хадгалагдана. Маягтад нэг л байна; хүснэгтийн багана хэрэггүй."
+  "The record's journal entry. Set Ref meta to a get meta: it gets the form's values as :params (e.g. :id, :debit_amount) and returns one row per journal line with account_id, debit_amount, credit_amount, customer_id, sub_number, description. The lines show under the form, can be changed, and save with the record as its gl_book entry. One per form; no table column needed.": "Бичлэгийн журналын бичилт. Ref meta-д get мета сонгоно: маягтын утгуудыг :params болгон авч (жишээ нь :id, :debit_amount), журналын мөр бүрт нэг мөр буцаана: account_id, debit_amount, credit_amount, customer_id, sub_number, description. Мөрүүд маягтын доор гарч, засагдаж болно, бичлэгтэй хамт gl_book бичилт болж хадгалагдана. Маягтад нэг л байна; хүснэгтийн багана хэрэггүй.",
+  "Service": "Үйлчилгээ",
+  "Uses an outside service on the picked row: tests a connection, reads a bank’s statements…": "Сонгосон мөр дээр гадны үйлчилгээ ажиллуулна: холболт шалгах, банкны хуулга унших…",
+  "What it does": "Юу хийх",
+  "The form of the table the row is in.": "Мөр хадгалагдаж буй хүснэгтийн маягт.",
+  "Secret: kept encrypted and never shown again": "Нууц: шифрлэж хадгалах бөгөөд дахин харуулахгүй",
+  "It could not be done.": "Гүйцэтгэж чадсангүй.",
+  "The form whose records are paid, e.g. invoices.": "Төлбөр нь төлөгдөх бичлэгүүдийн маягт, жишээ нь нэхэмжлэх.",
+  "The column looked for in the bank’s text, e.g. invoice_number.": "Банкны гүйлгээний утгаас хайх багана, жишээ нь invoice_number.",
+  "The column that must equal the money received, e.g. total_amount.": "Орж ирсэн мөнгөтэй тэнцэх ёстой багана, жишээ нь total_amount.",
+  "e.g. status": "жишээ нь status",
+  "e.g. paid": "жишээ нь paid"
 }

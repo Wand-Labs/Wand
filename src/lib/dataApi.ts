@@ -136,6 +136,12 @@ export interface RecordLogEntry {
   user_name: string | null;
 }
 
+/** What a service button answers: how it went, or something it needs first (a text, one of a list, a file). */
+export interface ServiceResult {
+  message?: string;
+  ask?: { type: 'text' | 'pick' | 'file'; label: string; hint?: string | null; required?: boolean; options?: { id: string; label: string }[] };
+}
+
 export const dataApi = {
   list: (metaId: number, q: ListQuery = {}) => api<Page<DataRow>>(`/metas/${metaId}/data${queryString({ ...q })}`),
   /** For a grid's sidebar: how many records have each value of these filter fields, under the other filters. */
@@ -197,6 +203,13 @@ export const dataApi = {
   runStage: async (metaId: number, params: Record<string, string>, dryRun: boolean) => {
     const result = await api<StageRun>(`/metas/${metaId}/run`, { method: 'POST', body: JSON.stringify({ params, dry_run: dryRun }), notify: !dryRun });
     return dryRun ? result : written(result);
+  },
+  /** Presses a service button on a record (backend: ServiceActionController): what happened, or what it asks for first. */
+  runService: async (gridId: number, actionId: number, input: { id?: string | null; answer?: string; search?: string; file?: File }) => {
+    const body = new FormData();
+    for (const [name, value] of Object.entries(input)) if (value != null) body.append(name, value);
+    const result = await api<ServiceResult>(`/metas/${gridId}/service/${actionId}`, { method: 'POST', body, notify: false });
+    return result.ask ? result : written(result);
   },
   /** An excel_import meta's empty workbook, with its headings. */
   importTemplate: (importMetaId: number, fileName: string) => downloadFile(`/metas/${importMetaId}/import/template`, `${fileName}-template.xlsx`),

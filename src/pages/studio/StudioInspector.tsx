@@ -1,3 +1,4 @@
+import { useServiceOperations } from '../metas/useServiceOperations';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { CodeEditor } from '@/components/CodeEditor';
@@ -487,6 +488,7 @@ const KINDS: { value: ActionKind; label: string }[] = [
   { value: 'import', label: 'Import' },
   { value: 'stage_query', label: 'Stage query' },
   { value: 'consolidate', label: 'Consolidate' },
+  { value: 'service', label: 'Service' },
 ];
 const ICONS = ['', 'plus', 'edit', 'trash', 'copy', 'eye', 'check', 'file', 'upload'];
 const targetType = (kind: ActionKind) => (kind === 'import' ? 'excel_import' : kind === 'stage_query' ? 'stage_query' : 'form');
@@ -670,11 +672,19 @@ export function ActionInspector({
     onChange({ json_config: Object.keys(json_config).length ? json_config : null });
   };
 
+  // json_config.service: what a service button does.
+  const services = useServiceOperations(v.action === 'service');
+  const service = typeof v.json_config?.service === 'string' ? v.json_config.service : '';
+  const setService = (next: string) => {
+    const needsRow = services.find((s) => s.key === next)?.needs_row;
+    onChange({ json_config: { ...v.json_config, service: next }, ...(needsRow !== undefined && { needs_row: needsRow }) });
+  };
+
   function setKind(action: ActionKind) {
     const usual = KINDS.find((k) => k.value === v.action)?.label;
     const label = !v.label || v.label === t(usual ?? '') ? t(KINDS.find((k) => k.value === action)!.label) : v.label;
     const { form_meta_id: _form, ...next } = buttonValues(action, label);
-    onChange({ ...next, icon_cls: v.icon_cls, get_meta_id: action === 'import' ? null : v.get_meta_id });
+    onChange({ ...next, icon_cls: v.icon_cls, get_meta_id: action === 'import' || action === 'service' ? null : v.get_meta_id });
     // A form, an import and a stage query are different kinds of meta.
     if (targetType(action) !== type) onForm('');
   }
@@ -697,10 +707,13 @@ export function ActionInspector({
           value={form}
           onChange={onForm}
           warning={!form ? t('Needed before Save.') : undefined}
-          hint={v.action === 'delete' ? t('The row is removed from this form’s table.') : t('The form this button opens.')}
+          hint={v.action === 'delete' ? t('The row is removed from this form’s table.') : v.action === 'service' ? t('The form of the table the row is in.') : t('The form this button opens.')}
         />
         {type === 'form' && <OpenScreen onOpen={onOpen} name={formName} />}
-        {v.action !== 'delete' && v.action !== 'import' && (
+        {v.action === 'service' && (
+          <NativeSelect label={t('What it does')} value={service} onChange={(e) => setService(e.target.value)} options={[{ label: t('Choose…'), value: '' }, ...services.map((s) => ({ label: s.label, value: s.key }))]} />
+        )}
+        {!['delete', 'import', 'service'].includes(v.action) && (
           <TargetPicker
             label={t('Get (opens with)')}
             targets={targets}
@@ -729,7 +742,7 @@ export function ActionInspector({
             hint={t('Empty: every row.')}
           />
         )}
-        {type === 'form' && v.action !== 'delete' && (
+        {type === 'form' && v.action !== 'delete' && v.action !== 'service' && (
           <NativeSelect
             label={t('Opens in')}
             value={openIn}

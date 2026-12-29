@@ -982,7 +982,7 @@ function Field({
 }) {
   const label = f.label_name || f.param_name;
   const options = optionsOf(f);
-  const common = { label, isRequired: f.is_required && !optional, isInvalid: !!error, hint: error ?? hint };
+  const common = { label, isRequired: f.is_required && !optional, isInvalid: !!error, hint: error ?? hint ?? (typeof f.json_config?.help === 'string' ? t(f.json_config.help) : undefined) };
   const locked = isDisabled ? { isDisabled: true } : {};
 
   if (f.data_type === 'boolean') {
@@ -1017,8 +1017,22 @@ function Field({
     return <MapField label={label} value={String(value)} error={error} isRequired={common.isRequired} isDisabled={isDisabled} popup={f.json_config?.map_popup === true} onChange={onChange} />;
   }
 
-  if (f.render_type === 'textarea' || f.data_type === 'text') {
+  if (f.render_type !== 'secret' && (f.render_type === 'textarea' || f.data_type === 'text')) {
     return <TextArea {...common} rows={3} value={String(value)} {...typing} />;
+  }
+
+  // Kept encrypted and never sent back (backend: SecretFields): a filled one comes as dots, and typing over them changes it.
+  if (f.render_type === 'secret') {
+    return (
+      <Input
+        {...common}
+        type="password"
+        autoComplete="new-password"
+        value={String(value)}
+        {...typing}
+        onFocus={(e) => (e.target as HTMLInputElement).select?.()}
+      />
+    );
   }
 
   // A decimal is written 213,265,215.00 (components/DecimalInput); the value stays a plain number.
