@@ -42,6 +42,7 @@ import {
   CheckDone01,
   ClipboardCheck,
   Database01,
+  Dataflow03,
   FileMinus02,
   FileX02,
   PackagePlus,
@@ -92,6 +93,7 @@ import { FormView, type Consolidating } from "./FormView";
 import { GridFilters, type Filters } from "./GridFilters";
 import { FilterIcon, type FilterIconHandle } from "../components/animated-icons/FilterIcon";
 import { PivotView, pivotParams } from "./PivotView";
+import { ConnectDialog } from "./ConnectDialog";
 import { PrintDialog, printsRecords } from "./PrintDialog";
 import { useFormScope } from "./tabValues";
 import { GridSidebar, readFiltersFolded, saveFiltersFolded } from "./GridSidebar";
@@ -165,6 +167,7 @@ const kindIcons: Record<MetaAction["action"], FC<{ className?: string }>> = {
   stage_query: Zap,
   consolidate: GitMerge,
   service: Link01,
+  connector: Dataflow03,
 };
 export const iconOf = (a: MetaAction) =>
   (a.icon_cls && actionIcons[a.icon_cls]) || kindIcons[a.action];
@@ -539,7 +542,7 @@ export type Running = {
 
 /** What the user must be allowed to do with an action's form to see the button. */
 // Running a stage query needs edit access to it, as the run endpoint does.
-export const abilityOf: Record<MetaAction["action"], Ability> = {
+const abilityOf: Record<MetaAction["action"], Ability> = {
   add: "create",
   custom: "create",
   edit: "edit",
@@ -548,7 +551,12 @@ export const abilityOf: Record<MetaAction["action"], Ability> = {
   stage_query: "edit",
   consolidate: "create",
   service: "edit",
+  connector: "view",
 };
+
+/** Whether this person may use a button. Connecting changes the grid's own row, so it takes editing the grid too. */
+export const mayUse = (a: MetaAction, can: (metaId: number | null | undefined, ability: Ability) => boolean) =>
+  can(a.form_meta_id, abilityOf[a.action]) && (a.action !== "connector" || can(a.grid_meta_id, "edit"));
 
 /**
  * Lets the search go when anything outside its field is pressed, even a spot that keeps focus
@@ -829,7 +837,7 @@ export function GridView({
   const { can, user } = useAuth();
   const toolbar = useMemo(
     () =>
-      (actions ?? []).filter((a) => can(a.form_meta_id, abilityOf[a.action])),
+      (actions ?? []).filter((a) => mayUse(a, can)),
     [actions, can],
   );
   const rowActions = toolbar.filter((a) => a.show_in_row);
@@ -2185,6 +2193,17 @@ export function GridView({
         )}
 
       {printing && <PrintDialog metaId={meta.id} recordId={String(printing[key])} name={rowName(printing)} onClose={() => setPrinting(null)} />}
+      {running?.action.action === "connector" && running.row && (
+        <ConnectDialog
+          action={running.action}
+          recordId={String(running.row[key])}
+          rowName={rowName(running.row)}
+          onClose={(saved) => {
+            setRunning(null);
+            if (saved) setReload((n) => n + 1);
+          }}
+        />
+      )}
       {running && running.action.action === "service" && (
         <ServiceDialog
           action={running.action}
@@ -2202,6 +2221,7 @@ export function GridView({
         running.action.action !== "import" &&
         running.action.action !== "stage_query" &&
         running.action.action !== "service" &&
+        running.action.action !== "connector" &&
         running.action.form_meta_id && (
           <ActionDialog
             running={running}

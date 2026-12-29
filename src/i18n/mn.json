@@ -3765,5 +3765,12 @@
   "Connector": "Холбогч",
   "Connects to": "Холбох мета",
   "The meta whose records this field connects.": "Энэ талбарын холбох бичлэгүүдтэй мета.",
-  "Nothing needed: set Refers to to the meta whose records this field connects. The connections are kept in meta_record_map; no table column needed.": "Тохиргоо шаардлагагүй: холбох бичлэгүүдтэй метаг сонгоно. Холбоосууд meta_record_map хүснэгтэд хадгалагдах тул багана хэрэггүй."
+  "Nothing needed: set Refers to to the meta whose records this field connects. The connections are kept in meta_record_map; no table column needed.": "Тохиргоо шаардлагагүй: холбох бичлэгүүдтэй метаг сонгоно. Холбоосууд meta_record_map хүснэгтэд хадгалагдах тул багана хэрэггүй.",
+  "Connect": "Холбох",
+  "Shows the records of another grid or model connected to the picked row, to connect more or disconnect.": "Сонгосон мөртэй холбосон өөр grid эсвэл моделийн бичлэгүүдийг харуулж, нэмж холбох эсвэл салгана.",
+  "Always: it connects the picked row.": "Үргэлж: сонгосон мөрийг холбоно.",
+  "Choose a grid or model…": "Grid эсвэл модель сонгох…",
+  "Its records are connected. When this table has a connector field to them, the button works on that field. People need edit permission on this grid.": "Түүний бичлэгүүдийг холбоно. Энэ хүснэгтэд тэдгээртэй холбогч талбар байвал товч тэр талбар дээр ажиллана. Хүмүүст энэ grid-ийг засах эрх хэрэгтэй.",
+  "Its records are connected to the picked row.": "Түүний бичлэгүүдийг сонгосон мөртэй холбоно.",
+  "Records": "Бичлэгүүд"
 }

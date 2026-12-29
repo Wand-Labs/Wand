@@ -11,7 +11,8 @@ import { useUserVars } from './useUserVars';
 import { primaryKey, title, useActions } from './definitions';
 import { drilldownOf, drillParams, useDrilldown } from './drilldown';
 import type { Filters } from './GridFilters';
-import { abilityOf, actionParams, ActionDialog, iconOf, ImportDialog, StageQueryDialog, type Running } from './GridView';
+import { ConnectDialog } from './ConnectDialog';
+import { actionParams, ActionDialog, iconOf, ImportDialog, mayUse, StageQueryDialog, type Running } from './GridView';
 import { PrintDialog, printsRecords } from './PrintDialog';
 import { ServiceDialog } from './ServiceDialog';
 import { t } from '@/i18n';
@@ -56,7 +57,7 @@ export function useRecordActions({
 
   const [printing, setPrinting] = useState<DataRow | null>(null);
 
-  const usable = (actions ?? []).filter((a) => a.action !== 'consolidate' && can(a.form_meta_id, abilityOf[a.action]));
+  const usable = (actions ?? []).filter((a) => a.action !== 'consolidate' && mayUse(a, can));
   const fits = (a: MetaAction, row?: DataRow | null) => actionFits(a, row, userVars);
   /** The toolbar's buttons: those shown there that need no record, Add first. */
   const listed = usable.filter((a) => a.show_in_toolbar && !a.needs_row && fits(a, null));
@@ -148,6 +149,9 @@ export function useRecordActions({
           onClose={(ran) => (ran ? done() : setRunning(null))}
         />
       )}
+      {running?.action.action === 'connector' && running.row && (
+        <ConnectDialog action={running.action} recordId={String(running.row[key])} rowName={rowName(running.row)} onClose={(saved) => (saved ? done() : setRunning(null))} />
+      )}
       {running && running.action.action === 'service' && (
         <ServiceDialog
           action={running.action}
@@ -157,7 +161,7 @@ export function useRecordActions({
           onClose={(ran) => (ran ? done() : setRunning(null))}
         />
       )}
-      {running && formId && !['import', 'stage_query', 'service'].includes(running.action.action) && (
+      {running && formId && !['import', 'stage_query', 'service', 'connector'].includes(running.action.action) && (
         <ActionDialog
           running={running}
           formId={formId}

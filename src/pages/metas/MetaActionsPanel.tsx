@@ -33,10 +33,13 @@ const KINDS: { value: ActionKind; label: string; hint: string }[] = [
   { value: 'stage_query', label: 'Stage query', hint: 'Runs a stage query; the get (or the picked row) fills its parameters first.' },
   { value: 'consolidate', label: 'Consolidate', hint: "Merges the picked rows into one new record of the form, lines included: each field by its Group (sum, avg, concat…). With a get, its rows for each picked record are merged." },
   { value: 'service', label: 'Service', hint: 'Uses an outside service on the picked row: tests a connection, reads a bank’s statements…' },
+  { value: 'connector', label: 'Connect', hint: 'Shows the records of another grid or model connected to the picked row, to connect more or disconnect.' },
 ];
 
-/** The kind of meta a button points at: a form, an Excel import or a stage query. */
-const targetOf = (kind: ActionKind) => (kind === 'import' || kind === 'stage_query' ? kind : 'form');
+/** The kind of meta a button points at: a form, an Excel import, a stage query or (connector) a grid. */
+const targetOf = (kind: ActionKind) => (kind === 'import' || kind === 'stage_query' || kind === 'connector' ? kind : 'form');
+/** Buttons that always work on a picked row. */
+const onRows = (kind: ActionKind) => kind === 'consolidate' || kind === 'connector';
 
 interface ActionForm {
   action: ActionKind;
@@ -142,10 +145,10 @@ export function MetaActionsPanel({ meta, options }: { meta: Meta; options: MetaO
         // Edit and Delete sit on each row, so they stay out of the toolbar (its ⋯ menu still has them).
         show_in_row: kind === 'edit' || kind === 'delete',
         show_in_toolbar: kind !== 'edit' && kind !== 'delete',
-        params: kind === 'service' ? '' : needsRow && !f.params ? '{\n  "id": "id"\n}' : kind === 'import' ? '' : f.params,
+        params: kind === 'service' || kind === 'connector' ? '' : needsRow && !f.params ? '{\n  "id": "id"\n}' : kind === 'import' ? '' : f.params,
         // A form, an import and a stage query are different kinds of meta.
         form_meta_id: targetOf(kind) === targetOf(f.action) ? f.form_meta_id : '',
-        get_meta_id: kind === 'import' || kind === 'service' ? '' : f.get_meta_id,
+        get_meta_id: kind === 'import' || kind === 'service' || kind === 'connector' ? '' : f.get_meta_id,
       };
     });
   }
@@ -160,14 +163,14 @@ export function MetaActionsPanel({ meta, options }: { meta: Meta; options: MetaO
       return;
     }
     // Only a button on a row has a row to check.
-    const when = form.action === 'consolidate' || form.needs_row ? form.when.trim() : '';
+    const when = onRows(form.action) || form.needs_row ? form.when.trim() : '';
     const input: MetaActionInput = {
       action: form.action,
       label: form.label.trim(),
       icon_cls: form.icon_cls || null,
       form_meta_id: form.form_meta_id ? Number(form.form_meta_id) : null,
       get_meta_id: form.get_meta_id ? Number(form.get_meta_id) : null,
-      needs_row: form.action === 'consolidate' || form.needs_row,
+      needs_row: onRows(form.action) || form.needs_row,
       show_in_toolbar: form.show_in_toolbar,
       show_in_row: form.show_in_row,
       order_number: Number(form.order_number) || 1,
@@ -323,6 +326,16 @@ export function MetaActionsPanel({ meta, options }: { meta: Meta; options: MetaO
                     hint={fe('form_meta_id') ?? (stageQueries.length ? t('The query this button runs, after a dry-run check.') : t('No stage queries yet. Create one on the Metas page.'))}
                     items={metaChoices(stageQueries)}
                   />
+                ) : form.action === 'connector' ? (
+                  <MetaLookupField
+                    label={t('Connects to')}
+                    isRequired
+                    placeholder={t('Choose a grid or model…')}
+                    value={form.form_meta_id}
+                    onChange={(v) => set('form_meta_id', v)}
+                    hint={fe('form_meta_id') ?? t('Its records are connected. When this table has a connector field to them, the button works on that field. People need edit permission on this grid.')}
+                    items={metaChoices(options.filter((o) => o.type === 'datagrid' || o.type === 'model'))}
+                  />
                 ) : (
                   <MetaLookupField
                     label={t('Form')}
@@ -346,7 +359,7 @@ export function MetaActionsPanel({ meta, options }: { meta: Meta; options: MetaO
                     options={[{ label: t('Choose…'), value: '' }, ...services.map((s) => ({ label: s.label, value: s.key }))]}
                   />
                 )}
-                {!['delete', 'import', 'service'].includes(form.action) && (
+                {!['delete', 'import', 'service', 'connector'].includes(form.action) && (
                   <MetaLookupField
                     label={t('Get (opens with)')}
                     value={form.get_meta_id}
@@ -366,7 +379,7 @@ export function MetaActionsPanel({ meta, options }: { meta: Meta; options: MetaO
                   />
                 )}
               </div>
-              {form.action !== 'import' && form.action !== 'service' && (
+              {!['import', 'service', 'connector'].includes(form.action) && (
               <CodeEditor
                 language="json"
                 label={t('Parameters')}
@@ -388,11 +401,11 @@ export function MetaActionsPanel({ meta, options }: { meta: Meta; options: MetaO
 
             <Section title={t('Placement')}>
               <div className="grid gap-4 sm:grid-cols-2">
-                <Toggle label={t('Needs a picked row')} hint={form.action === 'consolidate' ? t('Always: it merges the picked rows. Its grid gets checkboxes to pick them.') : t('Disabled until a row is picked.')} isSelected={form.action === 'consolidate' || form.needs_row} isDisabled={form.action === 'consolidate'} onChange={(v) => set('needs_row', v)} />
+                <Toggle label={t('Needs a picked row')} hint={form.action === 'consolidate' ? t('Always: it merges the picked rows. Its grid gets checkboxes to pick them.') : form.action === 'connector' ? t('Always: it connects the picked row.') : t('Disabled until a row is picked.')} isSelected={onRows(form.action) || form.needs_row} isDisabled={onRows(form.action)} onChange={(v) => set('needs_row', v)} />
                 <Toggle label={t('Show in the toolbar')} hint={t('A button above the grid.')} isSelected={form.show_in_toolbar} onChange={(v) => set('show_in_toolbar', v)} />
                 <Toggle label={t('Show on each row')} hint={t('An icon at the end of every row.')} isSelected={form.show_in_row} onChange={(v) => set('show_in_row', v)} />
               </div>
-              {(form.action === 'consolidate' || form.needs_row) && (
+              {(onRows(form.action) || form.needs_row) && (
                 <div className="mt-4">
                   <Input
                     label={t('Show when')}

@@ -413,13 +413,15 @@ export type ActionKind =
   | "import"
   | "stage_query"
   | "consolidate"
-  | "service";
+  | "service"
+  | "connector";
 
 /**
  * One toolbar button of a datagrid (backend: meta_actions). form_meta_id is the form it
  * opens (for delete, the form whose table loses the row; for import, the excel_import meta
  * that loads the file; for service, the form whose table the row is in, json_config.service
- * naming what it does with an outside service: App\Support\ServiceActions); get_meta_id decides the values
+ * naming what it does with an outside service: App\Support\ServiceActions; for connector, the grid or
+ * model whose records it connects to the row); get_meta_id decides the values
  * that form opens with. json_config.params maps the get's named parameters to fields of
  * the selected row; json_config.when, the rows the button is there for.
  */

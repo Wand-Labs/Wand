@@ -189,6 +189,10 @@ export const dataApi = {
    */
   consolidate: (gridId: number, actionId: number, ids: string[], q: Pick<ListQuery, 'filter' | 'scope'> = {}) =>
     api<DataRow>(`/metas/${gridId}/consolidate/${actionId}${queryString({ ...q })}`, { method: 'POST', body: JSON.stringify({ ids }) }),
+  /** What a connector button's row is connected to, and the field those records are named by. */
+  connections: (gridId: number, actionId: number, id: string) => api<{ records: { id: number; label: string }[]; display_as: string | null }>(`/metas/${gridId}/connections/${actionId}/${id}`),
+  /** Connects the row to these records, and to no others this person can see. */
+  connect: (gridId: number, actionId: number, id: string, ids: number[]) => api<unknown>(`/metas/${gridId}/connections/${actionId}/${id}`, { method: 'PUT', body: JSON.stringify({ ids }) }),
   /** The numbers a new record would get now, by field (json_config.autonumber), without taking them. */
   autonumber: (formId: number, values: Record<string, string>) => api<Record<string, string>>(`/metas/${formId}/autonumber${queryString({ values })}`),
   create: async (metaId: number, values: DataRow) =>

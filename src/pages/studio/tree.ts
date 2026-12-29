@@ -416,7 +416,7 @@ export function buttonValues(action: ActionKind, label: string, formId: number |
     // Edit and Delete sit on each row, so they stay out of the toolbar.
     show_in_toolbar: action !== 'edit' && action !== 'delete',
     show_in_row: action === 'edit' || action === 'delete',
-    json_config: needsRow && action !== 'service' ? { params: { id: 'id' } } : null,
+    json_config: needsRow && action !== 'service' && action !== 'connector' ? { params: { id: 'id' } } : null,
   };
 }
 
