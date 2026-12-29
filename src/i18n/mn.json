@@ -3772,5 +3772,20 @@
   "Choose a grid or model…": "Grid эсвэл модель сонгох…",
   "Its records are connected. When this table has a connector field to them, the button works on that field. People need edit permission on this grid.": "Түүний бичлэгүүдийг холбоно. Энэ хүснэгтэд тэдгээртэй холбогч талбар байвал товч тэр талбар дээр ажиллана. Хүмүүст энэ grid-ийг засах эрх хэрэгтэй.",
   "Its records are connected to the picked row.": "Түүний бичлэгүүдийг сонгосон мөртэй холбоно.",
-  "Records": "Бичлэгүүд"
+  "Records": "Бичлэгүүд",
+  "Version": "Хувилбар",
+  "Pivot version": "Пивот хувилбар",
+  "Choose a version…": "Хувилбар сонгох…",
+  "Save as a version…": "Хувилбар болгож хадгалах…",
+  "Save as a version": "Хувилбар болгож хадгалах",
+  "Name and sharing…": "Нэр, хуваалцалт…",
+  "Name and sharing": "Нэр, хуваалцалт",
+  "Delete this version?": "Энэ хувилбарыг устгах уу?",
+  "\"{name}\" will be removed for everyone. This can't be undone.": "\"{name}\" бүх хүнд устана. Үүнийг буцаах боломжгүй.",
+  "e.g. Sales by month": "ж.нь Сар бүрийн борлуулалт",
+  "Share with everyone": "Бүгдтэй хуваалцах",
+  "Everyone who can open these records can use it. Only you and designers can change it.": "Эдгээр бичлэгийг нээж чадах бүх хүн ашиглана. Зөвхөн та болон дизайнерууд өөрчилж чадна.",
+  "Open with this version": "Энэ хувилбараар нээх",
+  "For people who haven’t picked a layout of their own yet. It must be shared.": "Өөрийн байрлалыг хараахан сонгоогүй хүмүүст. Хуваалцсан байх ёстой.",
+  "Saved versions could not be loaded.": "Хадгалсан хувилбаруудыг ачаалж чадсангүй."
 }

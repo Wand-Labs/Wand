@@ -4,7 +4,7 @@ import { Button as AriaButton } from 'react-aria-components';
 import type { MetaParam } from '../lib/metaApi';
 import type { WfmStatus } from '../lib/workflowApi';
 import { ApiError } from '../lib/api';
-import { dataApi, type ListQuery, type PivotAgg, type PivotResult } from '../lib/dataApi';
+import { dataApi, type ListQuery, type PivotAgg, type PivotLayout as Layout, type PivotResult, type PivotVersion } from '../lib/dataApi';
 import { Alert } from '../components/ui';
 import { ComboField, type ComboOption } from '../components/ComboField';
 import { SkeletonTable } from '@/components/Skeletons';
@@ -12,14 +12,14 @@ import { Button } from '@/components/base/buttons/button';
 import { cx } from '@/utils/cx';
 import { t } from '@/i18n';
 import { Cell, formatNumber } from './Cell';
+import { PivotVersions } from './PivotVersions';
 import { StatusBadge } from './StatusDialog';
 
-/** What this person picked: fields down the rows and across the columns (a date as field:month), and what a cell shows. */
-interface Layout {
-  rows: string[];
-  cols: string[];
-  agg: PivotAgg;
-  value: string;
+/** The layout on screen, the version it was picked from, and whether it has been changed since. */
+interface Shown {
+  layout: Layout;
+  version: number | null;
+  changed: boolean;
 }
 
 /** The server takes this many of each (MetaDataController::pivot). */
@@ -45,19 +45,29 @@ function valueParams(params: MetaParam[], agg: PivotAgg): MetaParam[] {
 
 const layoutKey = (metaId: number) => `grid_pivot_${metaId}`;
 
-/** The kept layout without columns the grid no longer has; at first, how many records each choice has. */
-function readLayout(metaId: number, params: MetaParam[]): Layout {
+/** A layout without columns the grid no longer has. */
+function fit(saved: Partial<Layout> | null, params: MetaParam[]): Layout | null {
   const has = (picked: unknown): picked is string => typeof picked === 'string' && params.some((p) => p.field_path === picked.split(':')[0]);
+  if (!saved || !Array.isArray(saved.rows) || !Array.isArray(saved.cols)) return null;
+  const agg = AGGS.find((a) => a === saved.agg) ?? 'count';
+  const value = valueParams(params, agg).some((p) => p.field_path === saved.value) ? saved.value! : '';
+  return { rows: saved.rows.filter(has), cols: saved.cols.filter(has), agg: value ? agg : 'count', value };
+}
+
+/** What this browser kept, if anything. */
+function readKept(metaId: number, params: MetaParam[]): Shown | null {
   try {
-    const saved = JSON.parse(localStorage.getItem(layoutKey(metaId)) ?? 'null') as Partial<Layout> | null;
-    if (saved && Array.isArray(saved.rows) && Array.isArray(saved.cols)) {
-      const agg = AGGS.find((a) => a === saved.agg) ?? 'count';
-      const value = valueParams(params, agg).some((p) => p.field_path === saved.value) ? saved.value! : '';
-      return { rows: saved.rows.filter(has), cols: saved.cols.filter(has), agg: value ? agg : 'count', value };
-    }
+    const saved = JSON.parse(localStorage.getItem(layoutKey(metaId)) ?? 'null') as (Partial<Layout> & Partial<Shown>) | null;
+    const layout = fit(saved, params);
+    return layout && { layout, version: saved?.version ?? null, changed: !!saved?.changed };
   } catch {
     // Unreadable or refused: start afresh.
+    return null;
   }
+}
+
+/** With nothing picked yet: how many records each choice has. */
+function firstLayout(params: MetaParam[]): Layout {
   const first = params.find((p) => p.is_select || p.field_path === 'status_id' || Array.isArray(p.json_config?.options)) ?? params[0];
   return { rows: first ? [first.field_path] : [], cols: [], agg: 'count', value: '' };
 }
@@ -77,7 +87,8 @@ function spans(keys: unknown[][], level: number): number[] {
 /**
  * A grid's records as a pivot table: the person picks which columns go down the rows and across the
  * top, and what a cell shows (a count, a total, or the value itself). The server groups every record
- * the grid's search and filters leave; the layout is kept per grid in this browser.
+ * the grid's search and filters leave. The layout is kept per grid in this browser, and under a
+ * name on the server when saved as a version (PivotVersions).
  */
 export function PivotView({
   metaId,
@@ -99,16 +110,52 @@ export function PivotView({
   className?: string;
 }) {
   const params = useMemo(() => pivotParams(columns), [columns]);
-  const [layout, setLayout] = useState(() => readLayout(metaId, params));
-  const change = (next: Partial<Layout>) => {
-    const whole = { ...layout, ...next };
-    setLayout(whole);
+  const [view, setView] = useState<Shown & { kept: boolean }>(() => {
+    const kept = readKept(metaId, params);
+    return { ...(kept ?? { layout: firstLayout(params), version: null, changed: false }), kept: !!kept };
+  });
+  const { layout } = view;
+  const keep = (next: Shown) => {
+    setView({ ...next, kept: true });
     try {
-      localStorage.setItem(layoutKey(metaId), JSON.stringify(whole));
+      localStorage.setItem(layoutKey(metaId), JSON.stringify({ ...next.layout, version: next.version, changed: next.changed }));
     } catch {
       // Private windows may refuse; the layout lasts until the page reloads.
     }
   };
+  const change = (next: Partial<Layout>) => keep({ ...view, layout: { ...layout, ...next }, changed: true });
+  const pick = (v: PivotVersion | undefined) => keep(v ? { layout: fit(v.layout, params) ?? layout, version: v.id, changed: false } : { ...view, version: null });
+
+  // null: on their way.
+  const [versions, setVersions] = useState<PivotVersion[] | null>(null);
+  const [canDefault, setCanDefault] = useState(false);
+  const [versionsError, setVersionsError] = useState(false);
+  useEffect(() => {
+    let live = true;
+    dataApi.pivotVersions(metaId).then(
+      (r) => {
+        if (!live) return;
+        setVersions(r.versions);
+        setCanDefault(r.can_default);
+        // Someone may have changed the picked version since; a person with no layout yet starts with the default one.
+        setView((now) => {
+          const v = r.versions.find((x) => (now.kept ? x.id === now.version : x.is_default));
+          if (!v) return { ...now, version: null };
+          return now.changed ? now : { ...now, layout: fit(v.layout, params) ?? now.layout, version: v.id };
+        });
+      },
+      () => {
+        if (!live) return;
+        setVersions([]);
+        setVersionsError(true);
+      },
+    );
+    return () => {
+      live = false;
+    };
+  }, [metaId]);
+  // With nothing kept, which layout to ask for shows once the versions are here.
+  const ready = view.kept || versions !== null;
 
   // The answer with the layout it is for, so the table never draws one with the other's headings.
   const [shown, setShown] = useState<{ layout: Layout; result: PivotResult } | null>(null);
@@ -116,6 +163,7 @@ export function PivotView({
   const [loading, setLoading] = useState(true);
   const asked = JSON.stringify([layout, query]);
   useEffect(() => {
+    if (!ready) return;
     let live = true;
     setLoading(true);
     dataApi
@@ -133,7 +181,7 @@ export function PivotView({
       live = false;
     };
     // layout and query are compared by value.
-  }, [metaId, asked, reload]);
+  }, [metaId, asked, reload, ready]);
 
   const paramOf = (picked: string) => params.find((p) => p.field_path === picked.split(':')[0]);
   const pickedName = (picked: string) => {
@@ -195,7 +243,31 @@ export function PivotView({
             )}
           </div>
         </div>
+        {versions && !versionsError && (
+          <PivotVersions
+            metaId={metaId}
+            versions={versions}
+            canDefault={canDefault}
+            picked={versions.find((v) => v.id === view.version)}
+            changed={view.changed}
+            layout={layout}
+            onPick={pick}
+            onSaved={(saved) => {
+              // Only one opens first, so making this one the default takes it from another.
+              setVersions(
+                [...versions.filter((v) => v.id !== saved.id).map((v) => (saved.is_default ? { ...v, is_default: false } : v)), saved].sort((a, b) => a.name.localeCompare(b.name)),
+              );
+              // Renaming or sharing leaves unsaved changes to the layout as they are.
+              keep({ layout, version: saved.id, changed: JSON.stringify(fit(saved.layout, params)) !== JSON.stringify(layout) });
+            }}
+            onDeleted={(id) => {
+              setVersions(versions.filter((v) => v.id !== id));
+              keep({ ...view, version: null });
+            }}
+          />
+        )}
       </div>
+      {versionsError && <p className="pb-3 text-sm text-tertiary">{t('Saved versions could not be loaded.')}</p>}
 
       {error ? (
         <Alert>{error}</Alert>

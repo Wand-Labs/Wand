@@ -69,6 +69,27 @@ export interface Facet {
 /** What a pivot's cells hold; show: the value itself. */
 export type PivotAgg = 'count' | 'sum' | 'avg' | 'min' | 'max' | 'show';
 
+/** Fields down the rows and across the columns (a date as field:month), and what a cell shows. */
+export interface PivotLayout {
+  rows: string[];
+  cols: string[];
+  agg: PivotAgg;
+  value: string;
+}
+
+/** A layout kept under a name, for its maker or shared with everyone (backend: MetaPivot). */
+export interface PivotVersion {
+  id: number;
+  name: string;
+  layout: PivotLayout;
+  is_shared: boolean;
+  /** What a person without a layout of their own starts with. */
+  is_default: boolean;
+  /** Who made it, when that is someone else. */
+  by: string | null;
+  can_edit: boolean;
+}
+
 /** One row or column of a pivot: its values, one per field, and its total. */
 export interface PivotLine {
   key: unknown[];
@@ -175,8 +196,13 @@ export const dataApi = {
   facets: (metaId: number, fields: string[], q: Pick<ListQuery, 'search' | 'filter' | 'scope'> = {}) =>
     api<Record<string, Facet[]>>(`/metas/${metaId}/facets?${[queryString({ ...q }).slice(1), ...fields.map((f) => `fields[]=${encodeURIComponent(f)}`)].filter(Boolean).join('&')}`),
   /** The records these filters leave, grouped by the picked fields (field, or a date as field:month). */
-  pivot: (metaId: number, { rows, cols, agg, value }: { rows: string[]; cols: string[]; agg: PivotAgg; value: string }, q: Pick<ListQuery, 'search' | 'filter' | 'scope'> = {}) =>
+  pivot: (metaId: number, { rows, cols, agg, value }: PivotLayout, q: Pick<ListQuery, 'search' | 'filter' | 'scope'> = {}) =>
     api<PivotResult>(`/metas/${metaId}/pivot${queryString({ ...q, agg, value, rows: { ...rows }, cols: { ...cols } })}`),
+  /** The pivot versions this person may use: their own and the shared ones. */
+  pivotVersions: (metaId: number) => api<{ versions: PivotVersion[]; can_default: boolean }>(`/metas/${metaId}/pivots`),
+  addPivotVersion: (metaId: number, input: Partial<PivotVersion>) => api<PivotVersion>(`/metas/${metaId}/pivots`, { method: 'POST', body: JSON.stringify(input) }),
+  savePivotVersion: (metaId: number, id: number, input: Partial<PivotVersion>) => api<PivotVersion>(`/metas/${metaId}/pivots/${id}`, { method: 'PUT', body: JSON.stringify(input) }),
+  deletePivotVersion: (metaId: number, id: number) => api<void>(`/metas/${metaId}/pivots/${id}`, { method: 'DELETE' }),
   statement: (metaId: number, q: Pick<ListQuery, 'search' | 'filter' | 'scope'> = {}) => api<StatementResult>(`/metas/${metaId}/statement${queryString({ ...q })}`),
   get: (metaId: number, id: number | string) => api<DataRow>(`/metas/${metaId}/data/${id}`),
   /** A record's logged saves, newest first (metas with is_log). */
