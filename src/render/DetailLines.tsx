@@ -1,4 +1,4 @@
-import { useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { pageApi, type GridWidgetView } from '../lib/pageApi';
 import { GridWidgetRows, useWidgetValues } from './GridWidgetRows';
 import '../styles/lines-flat.css';
@@ -25,10 +25,10 @@ import { Checkbox } from '@/components/base/checkbox/checkbox';
 import { Cell, formatNumber } from './Cell';
 import { formulaOf } from './formula';
 import type { CriteriaVars } from './criteria';
-import { isHidden, isLocked, isNeeded, rulesOf, RuleVars } from './fieldRules';
+import { filled, isHidden, isLocked, isNeeded, rulesOf, RuleVars } from './fieldRules';
 import { isConnector } from './ConnectorField';
 import { filledFrom, isOneToOne, lookupFields, optionsOf, primaryKey, title, visibleParams, type DetailNode } from './definitions';
-import { startValues, toPayload } from './formValues';
+import { startValues, toPayload, type Values } from './formValues';
 import { LookupDialog, LookupField } from './LookupField';
 import { cx } from '@/utils/cx';
 import { t } from '@/i18n';
@@ -38,7 +38,7 @@ import { FORM_ROW, lineColumnWidth } from './fieldWidth';
 import { ColumnResizer, lineWidthsKey, readColumnWidths, saveColumnWidths } from './columnWidths';
 
 /** A line's fields; only a form's own record can have connections. */
-const lineFields = (params: MetaParam[]) => visibleParams(params).filter((p) => !isConnector(p));
+const lineFields = (params: MetaParam[]) => visibleParams(params).filter((p) => !isConnector(p) && !p.is_managed);
 
 /** Where a line keeps its own lines, by sub-detail field. A symbol, so it never mixes with field values. */
 export const SUBLINES: unique symbol = Symbol('sublines');
@@ -66,6 +66,14 @@ export function blankLine(node: DetailNode): Line {
     _key: `new-${++lineSeq}`,
     [SUBLINES]: Object.fromEntries(node.children.map((c) => [c.detail.field_path, isOneToOne(c.detail) ? [blankLine(c)] : []])),
   };
+}
+
+/** The lines with these values added: into the lines still as they were added, then as new ones. */
+export function putLines(node: DetailNode, lines: Line[], values: Values[]): Line[] {
+  const empty = blankLine(node);
+  const rest = [...values];
+  const kept = lines.map((l) => (rest.length && !l._id && Object.keys(empty).every((k) => k === '_key' || l[k] === empty[k]) ? ({ ...l, ...rest.shift() } as Line) : l));
+  return [...kept, ...rest.map((v) => ({ ...blankLine(node), ...v }) as Line)];
 }
 
 /** Values for lines not saved yet (e.g. a consolidate's merged lines): new lines, defaults under the values. */
@@ -112,7 +120,7 @@ export function linesPayload(node: DetailNode, lines: Line[], above: CriteriaVar
   const key = primaryKey(node.def.params);
   return lines.map((l) => {
     const out: DataRow = { ...(l._id ? { [key]: Number(l._id) } : {}), ...toPayload(fields, l) };
-    const vars = { ...above, ...l };
+    const vars = { ...above, ...l, ...l[SUBLINES] };
     for (const c of node.children) {
       if (isHidden(c.detail, vars)) continue;
       const sub = l[SUBLINES]?.[c.detail.field_path] ?? [];
@@ -228,7 +236,7 @@ export function DetailLines({
   const above = useContext(RuleVars);
   // The column pointing back at the record above is filled in by the server; one its criteria hide on every line goes.
   const columns = lineFields(def.params).filter(
-    (p) => p.field_path !== detail.json_config?.foreign_key && !(rulesOf(p).length && lines.length && lines.every((l) => isHidden(p, { ...above, ...l }))),
+    (p) => p.field_path !== detail.json_config?.foreign_key && !(rulesOf(p).length && lines.length && lines.every((l) => isHidden(p, { ...above, ...l, ...l[SUBLINES] }))),
   );
   // A one-column amount (e.g. quantity) is already a column; only a product gets its own.
   const amount = detail.json_config?.amount;
@@ -283,6 +291,15 @@ export function DetailLines({
     if (added.length) showLine(kept.length);
   };
 
+  // json_config.fill_from: Fill picks another meta's records instead, each mapped onto a line.
+  const source = fillSource(detail);
+  const fillFromSource = (rows: DataRow[]) => {
+    const targets = lineFields(def.params).filter((p) => source!.map[p.field_path]);
+    const next = putLines(node, lines, rows.map((r) => startValues(targets, Object.fromEntries(targets.map((p) => [p.field_path, r[source!.map[p.field_path]]])))));
+    onChange(next);
+    if (next.length > lines.length) showLine(lines.length);
+  };
+
   // Line fields their own lines add up into: total_field -> the sub-detail.
   const subTotals = new Map(
     children.flatMap((c) => {
@@ -326,7 +343,7 @@ export function DetailLines({
               {t('Remove {n}', { n: tickedAt.length })}
             </Button>
           )}
-          {lookups.length > 0 && !isDisabled && <FillButton params={lookups} onFill={fillFrom} />}
+          {!isDisabled && (source ? <SourceFillButton source={source} onFill={fillFromSource} /> : lookups.length > 0 && <FillButton params={lookups} onFill={fillFrom} />)}
           {!isDisabled && <Button size="sm" color="link-color" iconLeading={Plus} onPress={() => {
               onChange([...lines, blankLine(node)]);
               showLine(lines.length);
@@ -425,7 +442,7 @@ export function DetailLines({
               const i = from + n;
               const at = `${prefix}${detail.field_path}.${i}.`;
               const sub = line[SUBLINES] ?? {};
-              const vars = { ...above, ...line };
+              const vars = { ...above, ...line, ...sub };
               const inside = children.filter((c) => !isHidden(c.detail, vars));
               const count = inside.reduce((n, c) => n + (isOneToOne(c.detail) ? 0 : (sub[c.detail.field_path]?.length ?? 0)), 0);
               // A row whose own lines have errors stays open, so they can be seen.
@@ -628,7 +645,7 @@ function ViewOnlyLines({ node, lines }: { node: DetailNode; lines: Line[] }) {
 function OneRecord({ node, lines, errors, prefix = '', isDisabled, onChange }: SectionProps) {
   const { detail, def, children } = node;
   const line = lines[0] ?? blankLine(node);
-  const vars = { ...useContext(RuleVars), ...line };
+  const vars = { ...useContext(RuleVars), ...line, ...line[SUBLINES] };
   const fields = lineFields(def.params).filter((p) => p.field_path !== detail.json_config?.foreign_key && !isHidden(p, vars));
   const at = `${prefix}${detail.field_path}.`;
   const name = detail.label_name || title(def.meta);
@@ -724,7 +741,7 @@ function lineInputs(view: GridWidgetView, params: MetaParam[], line: Line, vars:
 
 function LineCardModal({ view, params, line, index, isDisabled, onChange, onClose }: { view: GridWidgetView; params: MetaParam[]; line: Line; index: number; isDisabled?: boolean; onChange: (values: Partial<Line>) => void; onClose: () => void }) {
   const valuesOf = useWidgetValues(view, params);
-  const inputs = lineInputs(view, params, line, { ...useContext(RuleVars), ...line }, isDisabled, onChange);
+  const inputs = lineInputs(view, params, line, { ...useContext(RuleVars), ...line, ...line[SUBLINES] }, isDisabled, onChange);
   // Wide enough for the card as drawn (a modal's body is about 48px narrower than the modal), so it isn't squeezed.
   const drawnWidth = useDrawingFrame(view.widget)?.width ?? 0;
   const size = drawnWidth > 720 ? 'xl' : drawnWidth > 624 ? 'lg' : 'md';
@@ -779,6 +796,38 @@ function FillButton({ params, onFill }: { params: MetaParam[]; onFill: (param: M
           onClose={() => setBrowsing(null)}
         />
       )}
+    </>
+  );
+}
+
+/** A detail's json_config.fill_from: {meta_id, filters: {its field: value}, map: {line field: its field}}. */
+interface FillSource {
+  meta_id: number;
+  filters?: Record<string, string>;
+  map: Record<string, string>;
+}
+
+function fillSource(detail: MetaParam): FillSource | null {
+  const source = detail.json_config?.fill_from as Partial<FillSource> | undefined;
+  return source?.meta_id && source.map && Object.keys(source.map).length ? (source as FillSource) : null;
+}
+
+/** Fill over the records of the detail's source that meet its criteria (values as in fieldRules: {country}; an empty one is left out). */
+function SourceFillButton({ source, onFill }: { source: FillSource; onFill: (rows: DataRow[]) => void }) {
+  const [open, setOpen] = useState(false);
+  const vars = useContext(RuleVars);
+  const key = JSON.stringify(Object.fromEntries(Object.entries(source.filters ?? {}).map(([field, v]) => [field, filled(v, vars)]).filter(([, v]) => v !== '')));
+  const scope = useMemo(() => (key === '{}' ? undefined : (JSON.parse(key) as Record<string, string>)), [key]);
+  const pick = (rows: DataRow[]) => {
+    onFill(rows);
+    setOpen(false);
+  };
+  return (
+    <>
+      <Button size="sm" color="link-color" iconLeading={Grid01} onPress={() => setOpen(true)}>
+        {t('Fill')}
+      </Button>
+      {open && <LookupDialog refId={source.meta_id} value="" valueField="id" scope={scope} onPick={(row) => pick([row])} onPickMany={pick} onClose={() => setOpen(false)} />}
     </>
   );
 }

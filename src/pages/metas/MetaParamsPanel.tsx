@@ -19,7 +19,7 @@ import { Tooltip } from '@/components/base/tooltip/tooltip';
 import { ConfirmDialog, Modal } from '../../components/Modal';
 import { typeLook } from '../../components/TypePreview';
 import { AutonumberEditor } from './AutonumberEditor';
-import { FieldRulesEditor } from './FieldRulesEditor';
+import { FieldRulesEditor, LineFillEditor } from './FieldRulesEditor';
 import { MetaLookupDialog, MetaLookupField, metaChoices } from './MetaLookupField';
 import { SectionNav } from './SectionNav';
 import { LAYOUT_NAMES, layoutKind } from '../studio/tree';
@@ -104,7 +104,7 @@ function configHint(dataType: string, ownerType?: string | null): string {
   if (ownerType === 'tabs' || ownerType === 'app') return '{ "filters": { "status": "draft" } } — filters start at it   { "fixed": { "requested_by": "{user_name}" } } — always, and new records get it   { "defaults": { "needed_by": "{today}" } } — a form starts with it.   Also {user_id}, {user_email}.';
   if (ownerType === 'model' && dataType === 'subgrid') return '{ "scope": { "author_id": "id" } }   // field of the linked meta <- field of this record. Not needed when it has a lookup to this model';
   if (dataType === 'subgrid') return '{ "params": { "supplier_id": "id" } }   // subgrid parameter <- field of the picked row.   Add "display": "nested" to open it inside each row instead of under the grid';
-  if (dataType === 'detail') return '{ "foreign_key": "order_id", "amount": ["quantity", "unit_price"], "total_field": "total" }   or one-to-one, one record shown as a section: { "foreign_key": "supplier_id", "one": true }   Add "criteria": "roleId == 1 || appMetaId == 2 || supplierTypeId == 3" to use it only when that holds';
+  if (dataType === 'detail') return '{ "foreign_key": "order_id" (not needed when both are models), "amount": ["quantity", "unit_price"], "total_field": "total" }   or one-to-one, one record shown as a section: { "foreign_key": "supplier_id", "one": true }   Add "criteria": "roleId == 1 || appMetaId == 2 || supplierTypeId == 3" to use it only when that holds';
   if (dataType === 'singlefile' || dataType === 'multifile')
     return t("Files dropped on the form, kept in contents and put on the record when it saves; no table column needed. Optional: { \"accept\": [\"pdf\", \"jpg\"], \"max_size\": 10240 (KB), \"max_files\": 5, \"public\": false, \"type_id\": 1 }.");
   if (dataType === 'document')
@@ -1058,6 +1058,19 @@ export function MetaParamsPanel({ meta, options }: { meta: Meta; options: MetaOp
                   onChange={(v) => set('json_config', v)}
                 />
                 {fe('json_config') && <p className="text-sm text-error-primary">{fe('json_config')}</p>}
+              </Section>
+            )}
+
+            {['form', 'model'].includes(meta.type?.code ?? '') && form.data_type === 'detail' && (
+              <Section title={t("Fill lines")}>
+                <LineFillEditor
+                  json={form.json_config}
+                  lineFormId={Number(form.ref_meta_id) || null}
+                  metaId={meta.id}
+                  fields={allRows(tree).filter((p) => p.field_path !== form.field_path)}
+                  metas={metaChoices(options.filter((o) => o.type === 'datagrid' || o.type === 'model'))}
+                  onChange={(v) => set('json_config', v)}
+                />
               </Section>
             )}
 

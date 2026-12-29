@@ -5,7 +5,7 @@ import { CodeEditor } from '@/components/CodeEditor';
 import { ArrowRight, LinkExternal01, Plus } from '@untitledui/icons';
 import { ComboField } from '../../components/ComboField';
 import { AutonumberEditor } from '../metas/AutonumberEditor';
-import { FieldRulesEditor } from '../metas/FieldRulesEditor';
+import { FieldRulesEditor, LineFillEditor } from '../metas/FieldRulesEditor';
 import { FormulaInput, GroupInput, LAYOUT_HINT, GROUP_TYPES, NOT_CALCULATED, renderTypeChoices } from '../metas/MetaParamsPanel';
 import type { ActionKind } from '../../lib/metaApi';
 import { cx } from '@/utils/cx';
@@ -315,7 +315,7 @@ export function ParamInspector({
           />
           {(v.data_type === 'detail' || v.data_type === 'subgrid') && (
             <>
-              {pick(v.data_type === 'detail' ? t('Line form') : t('Grid it shows'), v.data_type === 'detail' ? ['form'] : ['datagrid'])}
+              {pick(v.data_type === 'detail' ? t('Line form') : t('Grid it shows'), v.data_type === 'detail' ? ['form', 'model'] : ['datagrid'])}
               <OpenScreen onOpen={onOpen} name={refName} />
               {create}
             </>
@@ -472,6 +472,20 @@ export function ParamInspector({
             param={{ data_type: v.data_type ?? 'string', is_select: !!v.is_select, ref_meta_id: v.ref_meta_id ?? null }}
             metaId={Number(self) || null}
             fields={(siblings ?? []).filter((p) => p.field_path !== v.field_path)}
+            onChange={setJson}
+          />
+        </Section>
+      )}
+
+      {mode === 'form' && v.data_type === 'detail' && (
+        <Section title={t('Fill lines')}>
+          <LineFillEditor
+            key={node.key}
+            json={json}
+            lineFormId={v.ref_meta_id ?? null}
+            metaId={Number(self) || null}
+            fields={(siblings ?? []).filter((p) => p.field_path !== v.field_path)}
+            metas={targets.filter((o) => ['datagrid', 'model'].includes(o.type) && Number(o.value) > 0).map((o) => ({ value: o.value, name: o.label, type: o.type }))}
             onChange={setJson}
           />
         </Section>

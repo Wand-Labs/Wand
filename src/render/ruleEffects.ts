@@ -1,8 +1,8 @@
 import type { MetaParam } from '../lib/metaApi';
 import type { CriteriaVars } from './criteria';
 import { isOneToOne, type DetailNode } from './definitions';
-import { blankLine, isViewOnly, SUBLINES, type Line } from './DetailLines';
-import { filled, filtersOf, holds, rulesOf } from './fieldRules';
+import { isViewOnly, putLines, SUBLINES, type Line } from './DetailLines';
+import { awaitsPick, filled, filtersOf, holds, rulesOf } from './fieldRules';
 import { startValues, type Values } from './formValues';
 
 /** A record as the form holds it: its values, and its lines by detail. */
@@ -22,8 +22,8 @@ const asInput = (p: MetaParam, text: string) => startValues([p], { [p.field_path
  * fields are filled. now comes back as it was when nothing changed.
  */
 export function applyRules(params: MetaParam[], nodes: DetailNode[], before: Held | null, now: Held, above: CriteriaVars, aboveBefore = above): Held {
-  const is = { ...above, ...now.values };
-  const was = before && { ...aboveBefore, ...before.values };
+  const is = { ...above, ...now.values, ...now.lines };
+  const was = before && { ...aboveBefore, ...before.values, ...before.lines };
   /** Whether a rule holds that didn't before, or now with another value. */
   const starts = (rule: Parameters<typeof holds>[0], value: (vars: CriteriaVars) => string) => holds(rule, is) && !(was && holds(rule, was) && value(was) === value(is));
 
@@ -32,6 +32,8 @@ export function applyRules(params: MetaParam[], nodes: DetailNode[], before: Hel
     const field = p.field_path;
     for (const rule of rulesOf(p)) {
       if (rule.type !== 'set' || !starts(rule, (v) => filled(rule.value, v)) || (!was && !blank(values[field]))) continue;
+      // The picked record only just arrived (a line filled in, a value a script set): what the field holds already was meant.
+      if (was && !blank(values[field]) && awaitsPick(rule.value, was)) continue;
       const next = asInput(p, filled(rule.value, is));
       if (next !== (values[field] ?? '')) values = { ...values, [field]: next };
     }
@@ -64,9 +66,7 @@ export function applyRules(params: MetaParam[], nodes: DetailNode[], before: Hel
       const wanted = given(is);
       // Once is enough: the line may be there from the last time the conditions held.
       if (list.some((l) => Object.entries(wanted).every(([k, v]) => l[k] === v))) continue;
-      const empty = blankLine(node);
-      const free = list.findIndex((l) => !l._id && Object.keys(empty).every((k) => k === '_key' || l[k] === empty[k]));
-      list = free < 0 ? [...list, { ...empty, ...wanted } as Line] : list.map((l, i) => (i === free ? ({ ...l, ...wanted } as Line) : l));
+      list = putLines(node, list, [wanted]);
     }
     if (list.length !== own.length || list.some((l, i) => l !== own[i])) lines = { ...lines, [field]: list };
   }

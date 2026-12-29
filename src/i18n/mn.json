@@ -3830,6 +3830,15 @@
   "What the values of other fields do to this one, as people fill in the form.": "Маягт бөглөх үед бусад талбарын утга энэ талбарт хэрхэн нөлөөлөх.",
   "Its records where": "Бичлэг нь дараах талбараар",
   "Fill in a field of the line": "Мөрийн талбар бөглөх",
-  "Fill in a field of the line…": "Мөрийн талбар бөглөх…",
-  "No conditions: always.": "Нөхцөлгүй: үргэлж."
+  "No conditions: always.": "Нөхцөлгүй: үргэлж.",
+  "{name} (any line)": "{name} (аль нэг мөр)",
+  "The Fill button over the lines picks records of this meta and adds a line for each. Without one it picks for the lines’ lookup columns.": "Мөрүүдийн дээрх Бөглөх товч энэ метагийн бичлэгээс сонгож, тус бүрд нь мөр нэмнэ. Сонгоогүй бол мөрийн сонголттой баганад сонгоно.",
+  "Fill from": "Хаанаас бөглөх",
+  "Only its records where": "Зөвхөн дараах бичлэгүүд",
+  "Add a filter": "Шүүлтүүр нэмэх",
+  "What goes where": "Аль багана аль баганыг бөглөх",
+  "{field} gets": "{field} авах утга",
+  "Fill lines": "Мөр бөглөх",
+  "Filled in as that value changes; people can still change it by hand.": "Тэр утга өөрчлөгдөхөд бөглөгдөнө; гараар өөрчилж болно.",
+  "It is one record, not lines: nothing to fill.": "Энэ бол мөр биш, нэг бичлэг: бөглөх зүйл алга."
 }

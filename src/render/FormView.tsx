@@ -24,7 +24,7 @@ import { formatNumber } from './Cell';
 import { blankLine, DetailSection, detailPayload, isViewOnly, lineAmount, newLines, startLines, type Line } from './DetailLines';
 import { GlBalance, GlEntrySection } from './GlEntry';
 import { applyFormulas, formulaOf } from './formula';
-import { isHidden, isLocked, isNeeded, RuleVars } from './fieldRules';
+import { isHidden, isLocked, isNeeded, readsPicked, RuleVars } from './fieldRules';
 import { applyRules } from './ruleEffects';
 import { autonumberFields, autonumberOf, detailParams, filledFrom, isOneToOne, optionsOf, primaryKey, title, useDetailTree, useMetaDef, visibleParams } from './definitions';
 import { startValues, toPayload, type Values } from './formValues';
@@ -56,6 +56,8 @@ const span = (f: MetaParam) =>
   formSpan(f, f.render_type === 'textarea' || f.data_type === 'text' || f.data_type === 'boolean' || f.data_type === 'document' || f.data_type === 'map' || isConnector(f) || isFileParam(f));
 
 const pulse = 'animate-pulse motion-reduce:animate-none';
+
+const readsLines = (nodes: DetailNode[]): boolean => nodes.some((n) => readsPicked(n.def.params) || readsLines(n.children));
 
 /**
  * Shown while a form loads: its own fields' shape once the definition is in (generic before
@@ -217,7 +219,12 @@ export function FormView({
   const opened = useRef<DataRow>({});
   /** What the fields' criteria can use besides the form's values. */
   const aboveValues = (): CriteriaVars => ({ ...userVars, ...opened.current, ...fixed });
-  const vars: CriteriaVars = { ...aboveValues(), ...values };
+  /** What criteria can use of the form as it is: its values, and each detail's lines unless its own criteria hide them. */
+  const varsOf = (state: Pick<ScriptState, 'values' | 'lines'>): CriteriaVars => {
+    const own: CriteriaVars = { ...aboveValues(), ...state.values };
+    return { ...own, ...Object.fromEntries((tree ?? []).filter((n) => !isHidden(n.detail, own)).map((n) => [n.detail.field_path, state.lines[n.detail.field_path] ?? []])) };
+  };
+  const vars = varsOf({ values: values ?? {}, lines });
   // What scripts said, with the fields' own criteria (fieldRules).
   const hidden = new Set([...scriptHidden, ...fields.filter((f) => isHidden(f, vars)).map((f) => f.field_path)]);
   const locked = new Set([...scriptLocked, ...fields.filter((f) => isLocked(f, vars)).map((f) => f.field_path)]);
@@ -344,12 +351,12 @@ export function FormView({
     const fail = (err: unknown) => live && setLoadError(err instanceof ApiError ? err.message : t('This record could not be loaded.'));
 
     // The load script gets the starting values before they are shown; one that reads a lookup's
-    // record (getLookupValue) waits for those records first, the rest come in after (below).
+    // record (getLookupValue, or a criteria's {item.price}) waits for those records first, the rest come in after (below).
     const start = async (given: Values, givenLines: Record<string, Line[]>) => {
       setNotes([]);
       let values = given;
       let lines = givenLines;
-      if (/\bgetLookupValue\b/.test(`${scripts.var_fnc ?? ''}\n${scripts.load ?? ''}`)) {
+      if (/\bgetLookupValue\b/.test(`${scripts.var_fnc ?? ''}\n${scripts.load ?? ''}`) || readsPicked(def.params) || readsLines(tree)) {
         ({ values, lines } = await withLookupRows(def.params, tree, values, lines, lookupRows.current));
       }
       const { state } = await script('load', { values, lines, hidden: new Set(), readonly: new Set() }, {});
@@ -467,7 +474,7 @@ export function FormView({
    * out, with the reason.
    */
   function applicable(state: ScriptState): { nodes: DetailNode[]; problems: string[] } {
-    const vars: CriteriaVars = { ...aboveValues(), ...state.values };
+    const vars = varsOf(state);
     const problems: string[] = [];
     const nodes = tree!.filter((n) => {
       try {
@@ -576,7 +583,7 @@ export function FormView({
       // Fields a script made required: the server doesn't know, so the form checks them.
       const missing = fields.filter((f) => {
         const v = before.state.values[f.field_path];
-        return before.state.required?.[f.field_path] === true && !before.state.hidden.has(f.field_path) && !isHidden(f, { ...aboveValues(), ...before.state.values }) && (v === '' || v == null || v === false);
+        return before.state.required?.[f.field_path] === true && !before.state.hidden.has(f.field_path) && !isHidden(f, varsOf(before.state)) && (v === '' || v == null || v === false);
       });
       if (missing.length) {
         setFieldErrors(Object.fromEntries(missing.map((f) => [f.field_path, [t('Fill this in.')]])));
