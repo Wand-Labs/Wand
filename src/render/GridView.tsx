@@ -106,6 +106,7 @@ import { ImportView } from "./ImportView";
 import {
   detailParams,
   isNestedSubgrid,
+  isMultiselect,
   isOneToOne,
   primaryKey,
   isModelWorkspace,
@@ -2459,7 +2460,7 @@ export function ActionDialog({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the form turns out to be the journal's
   }, [journal]);
   const wide =
-    !!formDef && detailParams(formDef.params).some((d) => !isOneToOne(d));
+    !!formDef && detailParams(formDef.params).some((d) => !isOneToOne(d) && !isMultiselect(d));
   const { action } = running;
   const name =
     consolidate && consolidate.ids.length > 1

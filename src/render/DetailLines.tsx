@@ -15,7 +15,7 @@ import { DatePicker } from '../components/DatePicker';
 import { TimePicker } from '../components/TimePicker';
 import { LineMapField } from './MapField';
 import { limitsOf } from './dateLimits';
-import { IconAction } from '../components/ui';
+import { Alert, IconAction } from '../components/ui';
 import { Button } from '@/components/base/buttons/button';
 import { Input } from '@/components/base/input/input';
 import { PaginationCardMinimal } from '@/components/application/pagination/pagination';
@@ -26,8 +26,8 @@ import { Cell, formatNumber } from './Cell';
 import { formulaOf } from './formula';
 import type { CriteriaVars } from './criteria';
 import { filled, isHidden, isLocked, isNeeded, rulesOf, RuleVars } from './fieldRules';
-import { isConnector } from './ConnectorField';
-import { filledFrom, isOneToOne, lookupFields, optionsOf, primaryKey, title, visibleParams, type DetailNode } from './definitions';
+import { isConnector, TagPicker } from './ConnectorField';
+import { filledFrom, isMultiselect, isOneToOne, lookupFields, optionsOf, pickedRow, primaryKey, rowLabel, title, visibleParams, type DetailNode } from './definitions';
 import { startValues, toPayload, type Values } from './formValues';
 import { LookupDialog, LookupField } from './LookupField';
 import { cx } from '@/utils/cx';
@@ -581,7 +581,42 @@ export function DetailSection(given: SectionProps) {
   const props = { ...given, isDisabled: given.isDisabled || isLocked(given.node.detail, vars) };
   if (isHidden(props.node.detail, vars)) return null;
   if (isViewOnly(props.node.detail)) return <ViewOnlyLines node={props.node} lines={props.lines} />;
-  return <LookupCriteriaScope detail={props.node.detail.field_path}>{isOneToOne(props.node.detail) ? <OneRecord {...props} /> : <DetailLines {...props} />}</LookupCriteriaScope>;
+  return <LookupCriteriaScope detail={props.node.detail.field_path}>{isOneToOne(props.node.detail) ? <OneRecord {...props} /> : isMultiselect(props.node.detail) ? <MultiselectLines {...props} /> : <DetailLines {...props} />}</LookupCriteriaScope>;
+}
+
+/** A multiselect: the line form's lookup picks several records, a line each; the line's other fields keep their defaults and criteria. */
+function MultiselectLines({ node, lines, errors, prefix = '', isDisabled, onChange }: SectionProps) {
+  const { detail, def } = node;
+  const name = detail.label_name || title(def.meta);
+  const lookup = lineFields(def.params).find((p) => p.is_select && p.ref_meta_id && p.field_path !== detail.json_config?.foreign_key && !formulaOf(p));
+  if (!lookup) return <Alert>{t('“{name}” picks records through a lookup field of its line form: add one to “{form}”.', { name, form: title(def.meta) })}</Alert>;
+
+  const { label, value } = lookupFields(lookup);
+  const field = lookup.field_path;
+  const at = `${prefix}${detail.field_path}`;
+  const error = Object.entries(errors).find(([k]) => k === at || k.startsWith(`${at}.`))?.[1][0];
+  return (
+    <TagPicker
+      param={lookup}
+      label={name}
+      labelTooltip={detail.description ?? undefined}
+      isRequired={detail.is_required}
+      isInvalid={!!error}
+      hint={error}
+      isDisabled={isDisabled}
+      placeholder={t('Search to add…')}
+      tagsLabel={t('Picked in {name}', { name })}
+      picked={lines.map((l) => {
+        const row = pickedRow(l, lookup);
+        return { id: l._key, label: row ? rowLabel(row, label) : `#${l[field] ?? ''}` };
+      })}
+      onAdd={(rows) => {
+        const added = rows.filter((r) => !lines.some((l) => l[field] === String(r[value] ?? '')));
+        if (added.length) onChange(putLines(node, lines, added.map((r) => ({ [field]: String(r[value] ?? ''), ...filledFrom(lookup, r) }))));
+      }}
+      onRemove={(key) => onChange(lines.filter((l) => l._key !== key))}
+    />
+  );
 }
 
 /** A detail with json_config.view_only: lines a form script puts there to show; never loaded or saved. */

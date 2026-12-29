@@ -3840,5 +3840,11 @@
   "{field} gets": "{field} авах утга",
   "Fill lines": "Мөр бөглөх",
   "Filled in as that value changes; people can still change it by hand.": "Тэр утга өөрчлөгдөхөд бөглөгдөнө; гараар өөрчилж болно.",
-  "It is one record, not lines: nothing to fill.": "Энэ бол мөр биш, нэг бичлэг: бөглөх зүйл алга."
+  "It is one record, not lines: nothing to fill.": "Энэ бол мөр биш, нэг бичлэг: бөглөх зүйл алга.",
+  "“{name}” picks records through a lookup field of its line form: add one to “{form}”.": "“{name}” нь мөрийн маягтынхаа сонголттой талбараар бичлэг сонгоно: “{form}”-д сонголттой талбар нэмнэ үү.",
+  "Search to add…": "Хайж нэмэх…",
+  "Picked in {name}": "{name}: сонгосон",
+  "multiselect": "олон сонголт",
+  "Multiselect": "Олон сонголт",
+  "Picks several records in one field and saves each as a line. Refers to a form or model that describes a line and has a lookup field.": "Нэг талбарт олон бичлэг сонгож, тус бүрийг мөр болгон хадгална. Мөрийг тодорхойлсон, сонголттой талбартай маягт эсвэл моделийг заана."
 }

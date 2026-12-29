@@ -19,6 +19,7 @@ import { Tooltip } from '@/components/base/tooltip/tooltip';
 import { ConfirmDialog, Modal } from '../../components/Modal';
 import { typeLook } from '../../components/TypePreview';
 import { AutonumberEditor } from './AutonumberEditor';
+import { isMultiselect } from '../../render/definitions';
 import { FieldRulesEditor, LineFillEditor } from './FieldRulesEditor';
 import { MetaLookupDialog, MetaLookupField, metaChoices } from './MetaLookupField';
 import { SectionNav } from './SectionNav';
@@ -117,6 +118,7 @@ function configHint(dataType: string, ownerType?: string | null): string {
   return '{ "options": ["draft", "sent"] }  or, in a statement or a grid footer, { "aggregate": "sum" } (count, sum, avg, min, max)  or, to open another meta from this column, { "drilldown": { "meta_id": 12, "params": { "id": "id" } } }';
 }
 
+export const MULTISELECT_HINT = 'Picks several records in one field and saves each as a line. Refers to a form or model that describes a line and has a lookup field.';
 export const LAYOUT_HINT = 'Section: a titled part. Tabs and sidebar: each section inside is one tab. Columns: each thing inside is one column. Any of them goes inside any other.';
 
 function rowLabel(p: MetaParam): string {
@@ -869,13 +871,13 @@ export function MetaParamsPanel({ meta, options }: { meta: Meta; options: MetaOp
                   <NativeSelect
                     label={t("Data type")}
                     labelTooltip={t("What kind of value it holds. Decides the input (text, number, date picker, toggle…), how it is formatted and checked, and which settings below apply.")}
-                    value={layout ? `layout:${layoutKind(form)}` : form.data_type}
+                    value={layout ? `layout:${layoutKind(form)}` : isMultiselect(form) ? 'detail:multiselect' : form.data_type}
                     onChange={(e) => {
                       const [type, kind] = e.target.value.split(':');
-                      setForm((f) => ({ ...f, data_type: type, render_type: kind ?? (isLayout(f) ? '' : f.render_type) }));
+                      setForm((f) => ({ ...f, data_type: type, render_type: kind ?? (isLayout(f) || isMultiselect(f) ? '' : f.render_type) }));
                     }}
-                    hint={fe('data_type') ?? (layout ? t(LAYOUT_HINT) : undefined)}
-                    options={[...(laysOut ? LAYOUTS.map((k) => ({ label: t('{name} (holds fields)', { name: t(LAYOUT_NAMES[k]) }), value: `layout:${k}` })) : []), ...dataTypes.filter((item) => item !== 'layout').map((item) => ({ label: item === 'subgrid' && meta.type?.code === 'model' ? t('subgrid (workspace section)') : item, value: item }))]}
+                    hint={fe('data_type') ?? (layout ? t(LAYOUT_HINT) : isMultiselect(form) ? t(MULTISELECT_HINT) : undefined)}
+                    options={[...(laysOut ? LAYOUTS.map((k) => ({ label: t('{name} (holds fields)', { name: t(LAYOUT_NAMES[k]) }), value: `layout:${k}` })) : []), ...dataTypes.filter((item) => item !== 'layout').map((item) => ({ label: item === 'subgrid' && meta.type?.code === 'model' ? t('subgrid (workspace section)') : item, value: item })), ...(laysOut || isMultiselect(form) ? [{ label: t('multiselect'), value: 'detail:multiselect' }] : [])]}
                   />
                 )}
               </div>
@@ -1061,7 +1063,7 @@ export function MetaParamsPanel({ meta, options }: { meta: Meta; options: MetaOp
               </Section>
             )}
 
-            {['form', 'model'].includes(meta.type?.code ?? '') && form.data_type === 'detail' && (
+            {['form', 'model'].includes(meta.type?.code ?? '') && form.data_type === 'detail' && !isMultiselect(form) && (
               <Section title={t("Fill lines")}>
                 <LineFillEditor
                   json={form.json_config}

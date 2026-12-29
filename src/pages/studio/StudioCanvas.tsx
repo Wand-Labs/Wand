@@ -11,7 +11,7 @@ import { actionsOf, isContainer, LAYOUT_ICONS, LAYOUT_NAMES, layoutKind, nodeLab
 import { t } from '@/i18n';
 import { formSpan, widthOf, type FieldWidth } from '../../render/fieldWidth';
 import { lineCellWidth } from '../../render/DetailLines';
-import { visibleParams } from '../../render/definitions';
+import { isMultiselect, visibleParams } from '../../render/definitions';
 import { metaApi, type MetaParam } from '../../lib/metaApi';
 
 export type DropWhere = 'before' | 'after' | 'into' | 'end';
@@ -557,8 +557,8 @@ const WIDTH_NAMES: Record<FieldWidth, string> = { small: 'Small', quarter: 'Quar
 const WIDE = ['text', 'detail', 'subgrid', 'multifile', 'connector', 'signature', 'document', 'map'];
 
 /** A field's place in the form grid: its width (json_config.width), else the whole row when its type needs it. */
-function fieldSpan(v: { data_type?: string | null; json_config?: unknown }): string {
-  return formSpan(v, WIDE.includes(String(v.data_type)));
+function fieldSpan(v: { data_type?: string | null; render_type?: string | null; json_config?: unknown }): string {
+  return formSpan(v, WIDE.includes(String(v.data_type)) && !isMultiselect(v));
 }
 
 function FieldMock({ p, ctx }: { p: ParamNode; ctx: CanvasCtx }) {
@@ -593,6 +593,14 @@ function FieldMock({ p, ctx }: { p: ParamNode; ctx: CanvasCtx }) {
       return <div className={cx(box, 'h-20 justify-center')}><PenTool01 className="size-4" />{t('Sign here')}</div>;
     case 'detail':
     case 'subgrid':
+      if (isMultiselect(v)) {
+        return (
+          <div className={cx(box, 'justify-between')}>
+            <span className="truncate">{ctx.targetName(p) ?? t('Choose…')}</span>
+            <SearchLg className="size-4 text-fg-quaternary" />
+          </div>
+        );
+      }
       return (
         <div className="overflow-hidden rounded-lg ring-1 ring-secondary">
           <div className="flex items-center gap-2 bg-secondary px-3 py-2 text-xs font-semibold text-tertiary"><Columns03 className="size-4" />{ctx.targetName(p) ?? t('Pick the line form in Properties')}</div>

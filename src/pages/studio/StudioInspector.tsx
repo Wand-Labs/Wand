@@ -5,8 +5,9 @@ import { CodeEditor } from '@/components/CodeEditor';
 import { ArrowRight, LinkExternal01, Plus } from '@untitledui/icons';
 import { ComboField } from '../../components/ComboField';
 import { AutonumberEditor } from '../metas/AutonumberEditor';
+import { isMultiselect } from '../../render/definitions';
 import { FieldRulesEditor, LineFillEditor } from '../metas/FieldRulesEditor';
-import { FormulaInput, GroupInput, LAYOUT_HINT, GROUP_TYPES, NOT_CALCULATED, renderTypeChoices } from '../metas/MetaParamsPanel';
+import { FormulaInput, GroupInput, LAYOUT_HINT, MULTISELECT_HINT, GROUP_TYPES, NOT_CALCULATED, renderTypeChoices } from '../metas/MetaParamsPanel';
 import type { ActionKind } from '../../lib/metaApi';
 import { cx } from '@/utils/cx';
 import { MetaLookupField } from '../metas/MetaLookupField';
@@ -309,9 +310,16 @@ export function ParamInspector({
         <Section title={t('Data')}>
           <NativeSelect
             label={t('Data type')}
-            value={String(v.data_type ?? 'string')}
-            onChange={(e) => onChange({ data_type: e.target.value })}
-            options={(DATA_TYPES.includes(String(v.data_type)) ? DATA_TYPES : [String(v.data_type), ...DATA_TYPES]).map((d) => ({ value: d, label: d }))}
+            value={isMultiselect(v) ? 'detail:multiselect' : String(v.data_type ?? 'string')}
+            onChange={(e) => {
+              const [data_type, render_type] = e.target.value.split(':');
+              onChange({ data_type, ...(render_type || isMultiselect(v) ? { render_type: render_type ?? null } : {}) });
+            }}
+            hint={isMultiselect(v) ? t(MULTISELECT_HINT) : undefined}
+            options={[
+              ...(DATA_TYPES.includes(String(v.data_type)) ? DATA_TYPES : [String(v.data_type), ...DATA_TYPES]).map((d) => ({ value: d, label: d })),
+              ...(mode === 'form' || isMultiselect(v) ? [{ value: 'detail:multiselect', label: t('multiselect') }] : []),
+            ]}
           />
           {(v.data_type === 'detail' || v.data_type === 'subgrid') && (
             <>
@@ -477,7 +485,7 @@ export function ParamInspector({
         </Section>
       )}
 
-      {mode === 'form' && v.data_type === 'detail' && (
+      {mode === 'form' && v.data_type === 'detail' && !isMultiselect(v) && (
         <Section title={t('Fill lines')}>
           <LineFillEditor
             key={node.key}

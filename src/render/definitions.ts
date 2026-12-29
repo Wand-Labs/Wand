@@ -348,6 +348,9 @@ export const isModelWorkspace = (def: { meta: Meta; params: MetaParam[] }) => de
 /** A detail with json_config.one is one-to-one: at most one record points back, edited as a section of the form, not as lines. */
 export const isOneToOne = (p: MetaParam) => p.json_config?.one === true;
 
+/** A detail drawn as one field that picks several records (render_type multiselect): each pick is a line, on the line form's first lookup. */
+export const isMultiselect = (p: { data_type?: string | null; render_type?: string | null }) => p.data_type === 'detail' && p.render_type === 'multiselect';
+
 /** A subgrid with json_config.display "nested" opens inside its row (an expand arrow per row) instead of under the grid. */
 export const isNestedSubgrid = (p: MetaParam) => p.json_config?.display === 'nested';
 

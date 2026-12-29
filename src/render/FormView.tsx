@@ -26,7 +26,7 @@ import { GlBalance, GlEntrySection } from './GlEntry';
 import { applyFormulas, formulaOf } from './formula';
 import { isHidden, isLocked, isNeeded, readsPicked, RuleVars } from './fieldRules';
 import { applyRules } from './ruleEffects';
-import { autonumberFields, autonumberOf, detailParams, filledFrom, isOneToOne, optionsOf, primaryKey, title, useDetailTree, useMetaDef, visibleParams } from './definitions';
+import { autonumberFields, autonumberOf, detailParams, filledFrom, isMultiselect, isOneToOne, optionsOf, primaryKey, title, useDetailTree, useMetaDef, visibleParams } from './definitions';
 import { startValues, toPayload, type Values } from './formValues';
 import { withLookupRows, type LookupRowCache } from './lookupRows';
 import { useDrilldown } from './drilldown';
@@ -336,8 +336,8 @@ export function FormView({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only when new numbers come in
   }, [nextNumbers]);
 
-  // A new record starts with one empty line per detail.
-  const freshLines = () => Object.fromEntries((tree ?? []).map((n) => [n.detail.field_path, [blankLine(n)]]));
+  // A new record starts with one empty line per detail; a multiselect with nothing picked.
+  const freshLines = () => Object.fromEntries((tree ?? []).map((n) => [n.detail.field_path, isMultiselect(n.detail) ? [] : [blankLine(n)]]));
 
   // The get meta's values win over the record's own and over defaults.
   const fillKey = consolidate ? `c${consolidate.actionId}:${consolidate.ids.join(',')}` : fill ? `${fill.metaId}:${JSON.stringify(fill.params)}` : '';
@@ -744,8 +744,16 @@ export function FormView({
   /** Fields and details as the form's grid (four columns: fields take a quarter, half or whole row). */
   const fieldGrid = (own: LayItem[], narrow: boolean) => (
     <div key={own[0].param.id} className={`grid gap-x-4 gap-y-4 ${FORM_GRID}`}>
-      {own.filter((i) => !i.node).map((i) => renderField(i.param, narrow))}
-      {own.flatMap((i) => (i.node ? [detailSection(i.node)] : []))}
+      {own.filter((i) => !i.node || isMultiselect(i.param)).map((i) =>
+        i.node ? (
+          <div key={i.param.field_path} className={narrow && !widthOf(i.param) ? FORM_ROW : span(i.param)}>
+            {detailSection(i.node)}
+          </div>
+        ) : (
+          renderField(i.param, narrow)
+        ),
+      )}
+      {own.flatMap((i) => (i.node && !isMultiselect(i.param) ? [detailSection(i.node)] : []))}
     </div>
   );
   /** Fields, and sections, tabs… among them, one under another; the fields between two of those share a grid. */
@@ -934,7 +942,7 @@ export function FormView({
 
   return (
     // Opened from an app's menu, the form sits in the middle of the page.
-    <div className={`${details.some((d) => !isOneToOne(d)) || hasWide(items) ? 'max-w-6xl' : 'max-w-3xl'} ${appMetaId ? 'mx-auto' : ''} rounded-xl bg-primary shadow-md dark:shadow-[0_4px_16px_-4px_rgb(255_255_255/0.07)]`}>
+    <div className={`${details.some((d) => !isOneToOne(d) && !isMultiselect(d)) || hasWide(items) ? 'max-w-6xl' : 'max-w-3xl'} ${appMetaId ? 'mx-auto' : ''} rounded-xl bg-primary shadow-md dark:shadow-[0_4px_16px_-4px_rgb(255_255_255/0.07)]`}>
       <div className="border-b border-secondary px-4 py-4 sm:px-5">
         <h2 className="text-lg font-semibold text-primary">
           <BlurWords text={title(def.meta)} />

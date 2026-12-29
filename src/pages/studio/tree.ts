@@ -393,6 +393,7 @@ const FIELD_KINDS: { id: string; label: string; icon: FC<{ className?: string }>
   { id: 'signature', label: 'Signature', icon: PenTool01, values: { data_type: 'signature' }, forms: true },
   { id: 'button', label: 'Button', icon: CursorClick01, values: { data_type: 'button' }, forms: true },
   { id: 'detail', label: 'Detail lines', icon: Rows01, values: { data_type: 'detail' }, forms: true },
+  { id: 'multiselect', label: 'Multiselect', icon: List, values: { data_type: 'detail', render_type: 'multiselect' }, forms: true },
   { id: 'subgrid', label: 'Subgrid', icon: Columns03, values: { data_type: 'subgrid' } },
 ];
 
