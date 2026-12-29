@@ -112,6 +112,9 @@ const isTyping = (el: EventTarget | null) => el instanceof HTMLElement && (el.is
 const screenMeta = (m: Meta): ScreenMeta => ({ name: m.name, code: m.code, label_name: m.label_name, table_name: m.table_name, description: m.description, is_active: m.is_active });
 const typeName = (type: StudioMode) => (type === 'app' ? t('App') : t(SCREEN_TYPES.find((s) => s.code === type)!.label));
 
+/** Every param in the tree, those inside others included. */
+const paramsIn = (nodes: StudioNode[]): ParamValues[] => nodes.flatMap((n) => [...(n.kind === 'param' ? [n.values] : []), ...paramsIn(n.children)]);
+
 /**
  * The builder studio: an app is opened and built in one place. Its menu is the first canvas;
  * dropping a new datagrid, form or tab set on it makes that screen (at Save) and opens it here,
@@ -1055,6 +1058,7 @@ export default function StudioPage() {
                   node={current}
                   targets={targets}
                   self={screen ? targetValue(screen.id, screen.id ? undefined : screen.key) : String(doc.app.id)}
+                  siblings={paramsIn(nodes)}
                   onChange={(patch: ParamValues) => setNodes(updateNode(nodes, current.key, (n) => (n.kind === 'param' ? { ...n, values: { ...n.values, ...patch } } : n)), `${current.key}-${Object.keys(patch).join()}`)}
                   onRef={(value) => setTarget(current.key, value)}
                   onCreate={screen ? () => createLinked(current.key) : undefined}

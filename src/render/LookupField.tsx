@@ -59,8 +59,8 @@ export function LookupField({
   const refId = param.ref_meta_id!;
   const fields = lookupFields(param);
   const option = (row: DataRow) => lookupOption(row, param);
-  // Set by the form's script (setLookupCriteria): only records with these values are offered.
-  const criteria = useLookupCriteria(param.field_path);
+  // Set by its criteria or the form's script (setLookupCriteria): only records with these values are offered.
+  const criteria = useLookupCriteria(param);
   const first = useLookup(param, criteria);
   const [text, setText] = useState('');
   const search = useDebounced(text);

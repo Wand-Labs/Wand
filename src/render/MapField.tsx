@@ -396,7 +396,7 @@ export function MapField({
  * A map param in a detail line: the place's address in a small box (searching as you type), and a
  * pin button that opens the map in a popover to pick the place.
  */
-export function LineMapField({ label, value, error, isRequired, onChange }: { label: string; value: string; error?: string; isRequired?: boolean; onChange: (value: string) => void }) {
+export function LineMapField({ label, value, error, isRequired, isDisabled, onChange }: { label: string; value: string; error?: string; isRequired?: boolean; isDisabled?: boolean; onChange: (value: string) => void }) {
   return (
     <PlaceBox
       ariaLabel={label}
@@ -406,7 +406,8 @@ export function LineMapField({ label, value, error, isRequired, onChange }: { la
       isRequired={isRequired}
       isInvalid={!!error}
       hint={error}
-      addon={<MapPopover label={label} value={value} onChange={onChange} />}
+      isDisabled={isDisabled}
+      addon={<MapPopover label={label} value={value} isDisabled={isDisabled} onChange={onChange} />}
     />
   );
 }

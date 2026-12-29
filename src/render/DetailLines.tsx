@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { pageApi, type GridWidgetView } from '../lib/pageApi';
 import { GridWidgetRows, useWidgetValues } from './GridWidgetRows';
 import '../styles/lines-flat.css';
@@ -24,6 +24,8 @@ import { Toggle } from '@/components/base/toggle/toggle';
 import { Checkbox } from '@/components/base/checkbox/checkbox';
 import { Cell, formatNumber } from './Cell';
 import { formulaOf } from './formula';
+import type { CriteriaVars } from './criteria';
+import { isHidden, isLocked, isNeeded, rulesOf, RuleVars } from './fieldRules';
 import { isConnector } from './ConnectorField';
 import { filledFrom, isOneToOne, lookupFields, optionsOf, primaryKey, title, visibleParams, type DetailNode } from './definitions';
 import { startValues, toPayload } from './formValues';
@@ -95,23 +97,26 @@ function toLines(node: DetailNode, rows: DataRow[]): Line[] {
 }
 
 /** What the API takes for a detail: its lines, or for a one-to-one its one record. */
-export function detailPayload(node: DetailNode, lines: Line[]): DataRow[] | DataRow | null {
-  const out = linesPayload(node, lines);
+export function detailPayload(node: DetailNode, lines: Line[], above: CriteriaVars): DataRow[] | DataRow | null {
+  const out = linesPayload(node, lines, above);
   return isOneToOne(node.detail) ? (out[0] ?? null) : out;
 }
 
 /**
  * Lines as the API expects them: kept lines with their id, each with its own lines under
  * their fields, and the fields those lines add up into (total_field) filled with the sum.
+ * Lines its criteria hide are left out, so the saved ones stay (above: what the criteria can use).
  */
-export function linesPayload(node: DetailNode, lines: Line[]): DataRow[] {
+export function linesPayload(node: DetailNode, lines: Line[], above: CriteriaVars): DataRow[] {
   const fields = lineFields(node.def.params);
   const key = primaryKey(node.def.params);
   return lines.map((l) => {
     const out: DataRow = { ...(l._id ? { [key]: Number(l._id) } : {}), ...toPayload(fields, l) };
+    const vars = { ...above, ...l };
     for (const c of node.children) {
+      if (isHidden(c.detail, vars)) continue;
       const sub = l[SUBLINES]?.[c.detail.field_path] ?? [];
-      out[c.detail.field_path] = detailPayload(c, sub);
+      out[c.detail.field_path] = detailPayload(c, sub, vars);
       const total = c.detail.json_config?.total_field;
       if (typeof total === 'string' && Array.isArray(c.detail.json_config?.amount) && !isOneToOne(c.detail)) {
         out[total] = Math.round(sub.reduce((s, x) => s + (lineAmount(c.detail, x) ?? 0), 0) * 100) / 100;
@@ -216,17 +221,15 @@ export function DetailLines({
   lines,
   errors,
   prefix = '',
+  isDisabled,
   onChange,
-}: {
-  node: DetailNode;
-  lines: Line[];
-  errors: Record<string, string[]>;
-  prefix?: string;
-  onChange: (lines: Line[]) => void;
-}) {
+}: SectionProps) {
   const { detail, def, children } = node;
-  // The column pointing back at the record above is filled in by the server.
-  const columns = lineFields(def.params).filter((p) => p.field_path !== detail.json_config?.foreign_key);
+  const above = useContext(RuleVars);
+  // The column pointing back at the record above is filled in by the server; one its criteria hide on every line goes.
+  const columns = lineFields(def.params).filter(
+    (p) => p.field_path !== detail.json_config?.foreign_key && !(rulesOf(p).length && lines.length && lines.every((l) => isHidden(p, { ...above, ...l }))),
+  );
   // A one-column amount (e.g. quantity) is already a column; only a product gets its own.
   const amount = detail.json_config?.amount;
   const hasAmount = Array.isArray(amount) && amount.length === 2;
@@ -310,7 +313,7 @@ export function DetailLines({
           <HelpTip text={detail.description} />
         </h3>
         <div className="flex items-center gap-4">
-          {tickedAt.length > 0 && (
+          {tickedAt.length > 0 && !isDisabled && (
             <Button
               size="sm"
               color="link-destructive"
@@ -323,14 +326,14 @@ export function DetailLines({
               {t('Remove {n}', { n: tickedAt.length })}
             </Button>
           )}
-          {lookups.length > 0 && <FillButton params={lookups} onFill={fillFrom} />}
-          <Button size="sm" color="link-color" iconLeading={Plus} onPress={() => {
+          {lookups.length > 0 && !isDisabled && <FillButton params={lookups} onFill={fillFrom} />}
+          {!isDisabled && <Button size="sm" color="link-color" iconLeading={Plus} onPress={() => {
               onChange([...lines, blankLine(node)]);
               showLine(lines.length);
             }}
           >
             {t('Add line')}
-          </Button>
+          </Button>}
         </div>
       </div>
 
@@ -353,7 +356,7 @@ export function DetailLines({
             isPicked={(row) => ticked.has(String(row._key))}
             onOpen={(row) => setEditing(String(row._key))}
             // The fields are typed in on the card itself; Edit opens the same card larger.
-            inputsFor={(_row, n) => lineInputs(widgetView, def.params, shown[n], (values) => update(from + n, values))}
+            inputsFor={(_row, n) => lineInputs(widgetView, def.params, shown[n], { ...above, ...shown[n] }, isDisabled, (values) => update(from + n, values))}
             corners={(row, n) => ({
               left: <Checkbox aria-label={t('Tick line {line}', { line: from + n + 1 })} isSelected={ticked.has(String(row._key))} onChange={(on) => tick(String(row._key), on)} />,
               right: (
@@ -363,7 +366,7 @@ export function DetailLines({
                     label={t('Edit line {line}', { line: from + n + 1 })}
                     onPress={() => setEditing(String(row._key))}
                   />
-                  <IconAction icon={Trash01} danger label={t('Remove line {line}', { line: from + n + 1 })} onPress={() => onChange(lines.filter((_, j) => j !== from + n))} />
+                  {!isDisabled && <IconAction icon={Trash01} danger label={t('Remove line {line}', { line: from + n + 1 })} onPress={() => onChange(lines.filter((_, j) => j !== from + n))} />}
                 </>
               ),
             })}
@@ -422,12 +425,14 @@ export function DetailLines({
               const i = from + n;
               const at = `${prefix}${detail.field_path}.${i}.`;
               const sub = line[SUBLINES] ?? {};
-              const count = children.reduce((n, c) => n + (isOneToOne(c.detail) ? 0 : (sub[c.detail.field_path]?.length ?? 0)), 0);
+              const vars = { ...above, ...line };
+              const inside = children.filter((c) => !isHidden(c.detail, vars));
+              const count = inside.reduce((n, c) => n + (isOneToOne(c.detail) ? 0 : (sub[c.detail.field_path]?.length ?? 0)), 0);
               // A row whose own lines have errors stays open, so they can be seen.
-              const subErrors = children.some((c) => Object.keys(errors).some((k) => k.startsWith(`${at}${c.detail.field_path}`)));
+              const subErrors = inside.some((c) => Object.keys(errors).some((k) => k.startsWith(`${at}${c.detail.field_path}`)));
               const expanded = open.has(line._key) || subErrors;
               return (
-                <Fragment key={line._key}>
+                <RuleVars.Provider key={line._key} value={vars}>
                   <tr className={cx('align-top', ticked.has(line._key) && 'bg-brand-primary_alt')}>
                     <td className="py-3.5 pl-3 text-tertiary tabular-nums">
                       <span className="flex items-center gap-2">
@@ -443,9 +448,10 @@ export function DetailLines({
                             <p className="px-3 py-2 text-right font-medium text-primary tabular-nums" title={t('Adds up its {lines}', { lines: sum.detail.label_name || t('lines') })}>
                               {formatNumber((sub[sum.detail.field_path] ?? []).reduce((s, l) => s + (lineAmount(sum.detail, l) ?? 0), 0))}
                             </p>
-                          ) : (
+                          ) : isHidden(c, vars) ? null : (
                             <LineField
                               param={c}
+                              isDisabled={isDisabled}
                               label={t('{field}, line {line}', { field: c.label_name || c.param_name, line: i + 1 })}
                               value={line[c.field_path]}
                               limits={limitsOf(c, line)}
@@ -459,7 +465,7 @@ export function DetailLines({
                     {hasAmount && <td className="px-2 py-3.5 text-right font-medium text-primary tabular-nums">{formatNumber(lineAmount(detail, line))}</td>}
                     {children.length > 0 && (
                       <td className="px-1.5 py-1.5">
-                        <Button
+                        {inside.length > 0 && <Button
                           size="sm"
                           color={subErrors ? 'link-destructive' : 'link-gray'}
                           iconLeading={expanded ? ChevronDown : ChevronRight}
@@ -469,20 +475,21 @@ export function DetailLines({
                           onPress={() => toggle(line._key)}
                           className="py-2"
                         >
-                          {count ? `${count} ${count === 1 ? 'line' : 'lines'}` : children.every((c) => isOneToOne(c.detail)) ? t('Open') : t('Add')}
-                        </Button>
+                          {count ? `${count} ${count === 1 ? 'line' : 'lines'}` : inside.every((c) => isOneToOne(c.detail)) ? t('Open') : t('Add')}
+                        </Button>}
                       </td>
                     )}
                     <td className="py-2 pr-1.5">
-                      <IconAction icon={Trash01} danger label={t('Remove line {line}', { line: i + 1 })} onPress={() => onChange(lines.filter((_, j) => j !== i))} />
+                      {!isDisabled && <IconAction icon={Trash01} danger label={t('Remove line {line}', { line: i + 1 })} onPress={() => onChange(lines.filter((_, j) => j !== i))} />}
                     </td>
                   </tr>
-                  {expanded && (
+                  {expanded && inside.length > 0 && (
                     <tr>
                       <td colSpan={span} className="bg-secondary_alt py-3 pr-3 pl-8">
                         <div className="space-y-4">
-                          {children.map((c) => (
+                          {inside.map((c) => (
                             <DetailSection
+                              isDisabled={isDisabled}
                               key={c.detail.field_path}
                               node={c}
                               lines={sub[c.detail.field_path] ?? []}
@@ -495,7 +502,7 @@ export function DetailLines({
                       </td>
                     </tr>
                   )}
-                </Fragment>
+                </RuleVars.Provider>
               );
             })}
             {!lines.length && (
@@ -530,6 +537,7 @@ export function DetailLines({
         <LineCardModal
           view={widgetView}
           params={def.params}
+          isDisabled={isDisabled}
           line={lines.find((l) => l._key === editing)!}
           index={lines.findIndex((l) => l._key === editing)}
           onChange={(values) => update(lines.findIndex((l) => l._key === editing), values)}
@@ -540,8 +548,21 @@ export function DetailLines({
   );
 }
 
-/** A detail in a form: its lines as a table, or a one-to-one's record as a section of fields. */
-export function DetailSection(props: { node: DetailNode; lines: Line[]; errors: Record<string, string[]>; prefix?: string; onChange: (lines: Line[]) => void }) {
+interface SectionProps {
+  node: DetailNode;
+  lines: Line[];
+  errors: Record<string, string[]>;
+  prefix?: string;
+  /** Shown but not changeable: no line added, changed or removed. */
+  isDisabled?: boolean;
+  onChange: (lines: Line[]) => void;
+}
+
+/** A detail in a form: its lines as a table, or a one-to-one's record as a section of fields; its criteria may hide or lock it. */
+export function DetailSection(given: SectionProps) {
+  const vars = useContext(RuleVars);
+  const props = { ...given, isDisabled: given.isDisabled || isLocked(given.node.detail, vars) };
+  if (isHidden(props.node.detail, vars)) return null;
   if (isViewOnly(props.node.detail)) return <ViewOnlyLines node={props.node} lines={props.lines} />;
   return <LookupCriteriaScope detail={props.node.detail.field_path}>{isOneToOne(props.node.detail) ? <OneRecord {...props} /> : <DetailLines {...props} />}</LookupCriteriaScope>;
 }
@@ -604,10 +625,11 @@ function ViewOnlyLines({ node, lines }: { node: DetailNode; lines: Line[] }) {
  * heading, with its own details below them. It is always the single line lines[0]. Errors
  * arrive keyed like "terms.currency" (prefix is the part above, as for lines).
  */
-function OneRecord({ node, lines, errors, prefix = '', onChange }: { node: DetailNode; lines: Line[]; errors: Record<string, string[]>; prefix?: string; onChange: (lines: Line[]) => void }) {
+function OneRecord({ node, lines, errors, prefix = '', isDisabled, onChange }: SectionProps) {
   const { detail, def, children } = node;
-  const fields = lineFields(def.params).filter((p) => p.field_path !== detail.json_config?.foreign_key);
   const line = lines[0] ?? blankLine(node);
+  const vars = { ...useContext(RuleVars), ...line };
+  const fields = lineFields(def.params).filter((p) => p.field_path !== detail.json_config?.foreign_key && !isHidden(p, vars));
   const at = `${prefix}${detail.field_path}.`;
   const name = detail.label_name || title(def.meta);
   const sub = line[SUBLINES] ?? {};
@@ -619,15 +641,17 @@ function OneRecord({ node, lines, errors, prefix = '', onChange }: { node: Detai
           <HelpTip text={detail.description} />
         </h3>
       {def.meta.description && <p className="mt-0.5 text-sm text-tertiary">{def.meta.description}</p>}
+      <RuleVars.Provider value={vars}>
       <div className="mt-3 grid gap-x-4 gap-y-3 sm:grid-cols-2">
         {fields.map((f) => (
           <div key={f.field_path} className={f.data_type === 'text' ? 'sm:col-span-2' : undefined}>
             <p className="mb-1.5 text-sm font-medium text-secondary">
               {f.label_name || f.param_name}
-              {f.is_required && <span className="text-brand-tertiary"> *</span>}
+              {(f.is_required || isNeeded(f, vars)) && <span className="text-brand-tertiary"> *</span>}
             </p>
             <LineField
               param={f}
+              isDisabled={isDisabled}
               label={`${f.label_name || f.param_name}, ${name}`}
               value={line[f.field_path]}
               limits={limitsOf(f, line)}
@@ -644,9 +668,11 @@ function OneRecord({ node, lines, errors, prefix = '', onChange }: { node: Detai
             errors={errors}
             prefix={at}
             onChange={(next) => onChange([{ ...line, [SUBLINES]: { ...sub, [c.detail.field_path]: next } }])}
+            isDisabled={isDisabled}
           />
         ))}
       </div>
+      </RuleVars.Provider>
     </section>
   );
 }
@@ -660,7 +686,7 @@ function OneRecord({ node, lines, errors, prefix = '', onChange }: { node: Detai
  * A line's drawn inputs: each mapped field as its own control (LineField), writing the line.
  * Used on the line cards themselves and in their Edit window.
  */
-function lineInputs(view: GridWidgetView, params: MetaParam[], line: Line, onChange: (values: Partial<Line>) => void): DrawingInputs {
+function lineInputs(view: GridWidgetView, params: MetaParam[], line: Line, vars: CriteriaVars, isDisabled: boolean | undefined, onChange: (values: Partial<Line>) => void): DrawingInputs {
   const byField = new Map(params.map((p) => [p.field_path, p]));
   return {
     value: (key) => {
@@ -670,7 +696,7 @@ function lineInputs(view: GridWidgetView, params: MetaParam[], line: Line, onCha
     },
     editable: (key) => {
       const p = byField.get(view.map[key] ?? '');
-      return !!p && !p.is_select && !formulaOf(p) && p.data_type !== 'boolean' && !optionsOf(p);
+      return !!p && !isDisabled && !isLocked(p, vars) && !isHidden(p, vars) && !p.is_select && !formulaOf(p) && p.data_type !== 'boolean' && !optionsOf(p);
     },
     set: (key, value) => {
       const field = view.map[key];
@@ -679,23 +705,26 @@ function lineInputs(view: GridWidgetView, params: MetaParam[], line: Line, onCha
     // Every kind of field gets its own control, as in the lines table (LineField).
     control: (key) => {
       const p = byField.get(view.map[key] ?? '');
-      if (!p) return null;
+      if (!p || isHidden(p, vars)) return null;
       return (
+        <RuleVars.Provider value={vars}>
         <LineField
           param={p}
+          isDisabled={isDisabled}
           label={p.label_name || p.param_name}
           value={line[p.field_path] as string | boolean | undefined}
           limits={limitsOf(p, line)}
           onChange={(v, fill) => onChange({ [p.field_path]: v, ...fill } as Partial<Line>)}
         />
+        </RuleVars.Provider>
       );
     },
   };
 }
 
-function LineCardModal({ view, params, line, index, onChange, onClose }: { view: GridWidgetView; params: MetaParam[]; line: Line; index: number; onChange: (values: Partial<Line>) => void; onClose: () => void }) {
+function LineCardModal({ view, params, line, index, isDisabled, onChange, onClose }: { view: GridWidgetView; params: MetaParam[]; line: Line; index: number; isDisabled?: boolean; onChange: (values: Partial<Line>) => void; onClose: () => void }) {
   const valuesOf = useWidgetValues(view, params);
-  const inputs = lineInputs(view, params, line, onChange);
+  const inputs = lineInputs(view, params, line, { ...useContext(RuleVars), ...line }, isDisabled, onChange);
   // Wide enough for the card as drawn (a modal's body is about 48px narrower than the modal), so it isn't squeezed.
   const drawnWidth = useDrawingFrame(view.widget)?.width ?? 0;
   const size = drawnWidth > 720 ? 'xl' : drawnWidth > 624 ? 'lg' : 'md';
@@ -756,8 +785,8 @@ function FillButton({ params, onFill }: { params: MetaParam[]; onFill: (param: M
 
 /** A lookup column's records with the basket. */
 function FillDialog({ param, onPick, onClose }: { param: MetaParam; onPick: (rows: DataRow[]) => void; onClose: () => void }) {
-  // The criteria a script set on this column's lookup apply here too.
-  const criteria = useLookupCriteria(param.field_path);
+  // The column's filters and the criteria a script set on its lookup apply here too.
+  const criteria = useLookupCriteria(param);
   return (
     <LookupDialog
       refId={param.ref_meta_id!}
@@ -771,16 +800,30 @@ function FillDialog({ param, onPick, onClose }: { param: MetaParam; onPick: (row
   );
 }
 
+/** A line's field, asked for or locked as its criteria say. */
+function LineField({ param, isDisabled, ...props }: Omit<Parameters<typeof LineControl>[0], 'isDisabled'> & { isDisabled?: boolean }) {
+  const vars = useContext(RuleVars);
+  const f = !param.is_required && isNeeded(param, vars) ? { ...param, is_required: true } : param;
+  if (!isDisabled && !isLocked(param, vars)) return <LineControl param={f} {...props} />;
+  return (
+    <fieldset disabled className="contents">
+      <LineControl param={f} {...props} onChange={() => {}} isDisabled />
+    </fieldset>
+  );
+}
+
 /** A compact control for one cell. Picking a lookup record also returns the values json_config.fill copies from it. */
-function LineField({
+function LineControl({
   param: f,
   label,
   value,
   error,
   limits,
+  isDisabled,
   onChange,
 }: {
   param: MetaParam;
+  isDisabled?: boolean;
   label: string;
   value: string | boolean | undefined;
   /** A date or time field's earliest and latest (render/dateLimits). */
@@ -806,11 +849,11 @@ function LineField({
   }
 
   if (f.is_select && f.ref_meta_id) {
-    return <LookupField {...common} param={f} value={String(value ?? '')} onChange={(v, row) => onChange(v, filledFrom(f, row))} />;
+    return <LookupField {...common} isDisabled={isDisabled} param={f} value={String(value ?? '')} onChange={(v, row) => onChange(v, filledFrom(f, row))} />;
   }
 
   if (options) {
-    return <ComboField {...common} items={options} value={String(value ?? '')} onChange={onChange} />;
+    return <ComboField {...common} isDisabled={isDisabled} items={options} value={String(value ?? '')} onChange={onChange} />;
   }
 
   if (f.data_type === 'date' || f.data_type === 'datetime') {
@@ -822,7 +865,7 @@ function LineField({
   }
 
   if (f.data_type === 'map') {
-    return <LineMapField label={label} value={String(value ?? '')} error={error} isRequired={f.is_required} onChange={onChange} />;
+    return <LineMapField isDisabled={isDisabled} label={label} value={String(value ?? '')} error={error} isRequired={f.is_required} onChange={onChange} />;
   }
 
   if (f.data_type === 'decimal' && numeric(f)) {

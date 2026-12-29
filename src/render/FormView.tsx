@@ -24,6 +24,8 @@ import { formatNumber } from './Cell';
 import { blankLine, DetailSection, detailPayload, isViewOnly, lineAmount, newLines, startLines, type Line } from './DetailLines';
 import { GlBalance, GlEntrySection } from './GlEntry';
 import { applyFormulas, formulaOf } from './formula';
+import { isHidden, isLocked, isNeeded, RuleVars } from './fieldRules';
+import { applyRules } from './ruleEffects';
 import { autonumberFields, autonumberOf, detailParams, filledFrom, isOneToOne, optionsOf, primaryKey, title, useDetailTree, useMetaDef, visibleParams } from './definitions';
 import { startValues, toPayload, type Values } from './formValues';
 import { withLookupRows, type LookupRowCache } from './lookupRows';
@@ -197,20 +199,29 @@ export function FormView({
     [def, tree, currentId, drill],
   );
   // Fields a script hid or made read-only, and what its message() calls said.
-  const [hidden, setHidden] = useState<Set<string>>(() => new Set());
-  const [locked, setLocked] = useState<Set<string>>(() => new Set());
+  const [scriptHidden, setHidden] = useState<Set<string>>(() => new Set());
+  const [scriptLocked, setLocked] = useState<Set<string>>(() => new Set());
   const [notes, setNotes] = useState<string[]>([]);
   // The latest state, for scripts started by an event (state set during it isn't rendered yet).
   // Fields a script made required or not (required(f, on)), over their settings.
-  const [requiredBy, setRequiredBy] = useState<Record<string, boolean>>({});
+  const [scriptRequired, setRequiredBy] = useState<Record<string, boolean>>({});
   // What a script keeps lookups to (setLookupCriteria), by path.
   const [criteria, setCriteria] = useState<LookupCriteria>({});
-  const latest = useRef<ScriptState>({ values: {}, lines: {}, hidden, readonly: locked });
+  const latest = useRef<ScriptState>({ values: {}, lines: {}, hidden: scriptHidden, readonly: scriptLocked });
   /** The latest event-script run per field, so an older one finishing late is dropped (set). */
   const eventRuns = useRef<Record<string, number>>({});
   /** Fields typed in since their last event script (json_config.event_on 'blur'). */
   const typed = useRef(new Set<string>());
-  latest.current = { values: values ?? {}, lines, hidden, readonly: locked, required: requiredBy, lookupCriteria: criteria };
+  latest.current = { values: values ?? {}, lines, hidden: scriptHidden, readonly: scriptLocked, required: scriptRequired, lookupCriteria: criteria };
+  // The record as it was opened, with the fields the form doesn't show: criteria may use those too.
+  const opened = useRef<DataRow>({});
+  /** What the fields' criteria can use besides the form's values. */
+  const aboveValues = (): CriteriaVars => ({ ...userVars, ...opened.current, ...fixed });
+  const vars: CriteriaVars = { ...aboveValues(), ...values };
+  // What scripts said, with the fields' own criteria (fieldRules).
+  const hidden = new Set([...scriptHidden, ...fields.filter((f) => isHidden(f, vars)).map((f) => f.field_path)]);
+  const locked = new Set([...scriptLocked, ...fields.filter((f) => isLocked(f, vars)).map((f) => f.field_path)]);
+  const requiredBy: Record<string, boolean> = { ...Object.fromEntries(fields.filter((f) => isNeeded(f, vars)).map((f) => [f.field_path, true])), ...scriptRequired };
   /** Whether the form asks for this field: as a script said (required()), else its settings. */
   const isRequired = (f: MetaParam) => requiredBy[f.field_path] ?? f.is_required;
   const mode: ScriptEvent['mode'] = currentId ? 'edit' : 'new';
@@ -227,13 +238,27 @@ export function FormView({
 
   /**
    * Takes over what a script left: values, lines, hidden and read-only fields, with every
-   * calculated field (formula.ts) worked out again from them.
+   * calculated field (formula.ts) worked out again from them, and what the fields' criteria
+   * change (ruleEffects). opening: the record just opened; a saved one stays as it was saved.
    */
-  function adopt(given: ScriptState) {
+  function adopt(given: ScriptState, opening?: ScriptEvent['mode']): ScriptState {
     let state = given;
     if (def && tree) {
-      const errors: Record<string, string> = {};
-      state = { ...given, ...applyFormulas(def.params, tree, given.values, given.lines, errors) };
+      let errors: Record<string, string> = {};
+      const work = () => {
+        errors = {};
+        state = { ...state, ...applyFormulas(def.params, tree, state.values, state.lines, errors) };
+      };
+      work();
+      let before: ScriptState | null = opening ? null : latest.current;
+      // One field's criteria can set off another's; a few rounds, so two that set each other don't go on forever.
+      for (let round = 0; round < 5 && opening !== 'edit'; round++) {
+        const next = applyRules(fields, tree, before, { values: state.values, lines: state.lines }, aboveValues());
+        if (next.values === state.values && next.lines === state.lines) break;
+        before = state;
+        state = { ...state, ...next };
+        work();
+      }
       setFormulaErrors(errors);
     }
     latest.current = state;
@@ -243,6 +268,7 @@ export function FormView({
     setLocked(state.readonly);
     setRequiredBy(state.required ?? {});
     setCriteria((c) => (JSON.stringify(c) === JSON.stringify(state.lookupCriteria ?? {}) ? c : (state.lookupCriteria ?? {})));
+    return state;
   }
 
   /**
@@ -327,7 +353,7 @@ export function FormView({
         ({ values, lines } = await withLookupRows(def.params, tree, values, lines, lookupRows.current));
       }
       const { state } = await script('load', { values, lines, hidden: new Set(), readonly: new Set() }, {});
-      if (live) adopt(state);
+      if (live) adopt(state, mode);
     };
 
     if (!currentId) {
@@ -339,11 +365,13 @@ export function FormView({
           const rows = Array.isArray(given) ? (given as DataRow[]) : given && typeof given === 'object' ? [given as DataRow] : [];
           return rows.length ? [[n.detail.field_path, newLines(n, rows)]] : [];
         }));
+        opened.current = startValues(def.params, null, { ...defaults, ...values });
         return start(startValues(fields, null, { ...defaults, ...values }), { ...freshLines(), ...brought });
       }, fail);
     } else {
       Promise.all([dataApi.get(def.meta.id, currentId), filled]).then(([row, values]) => {
         if (!live) return;
+        opened.current = Object.fromEntries(Object.entries({ ...row, ...values }).filter(([, v]) => typeof v !== 'object' || v === null));
         return start(startValues(fields, { ...row, ...values }), Object.fromEntries(tree.map((n) => [n.detail.field_path, startLines(n, row[n.detail.field_path])])));
       }, fail);
     }
@@ -375,8 +403,7 @@ export function FormView({
   /** A field changed: take it (and what a lookup fills), then let the event script react. */
   const set = async (field: string, value: string | boolean, fill?: Record<string, string>, typing = false) => {
     setSaved(false);
-    const state = { ...latest.current, values: { ...latest.current.values, ...fill, [field]: value } };
-    adopt(state);
+    const state = adopt({ ...latest.current, values: { ...latest.current.values, ...fill, [field]: value } });
     // A field marked wrong is invalid to the browser, which then stops the next save: its error goes as it is changed.
     if (fieldErrors[field]) setFieldErrors(({ [field]: _fixed, ...rest }) => rest);
     if (typing) {
@@ -412,8 +439,7 @@ export function FormView({
   const setDetail = async (detail: string, next: Line[]) => {
     setSaved(false);
     const changes = lineChanges(latest.current.lines[detail] ?? [], next);
-    let state: ScriptState = { ...latest.current, lines: { ...latest.current.lines, [detail]: next } };
-    adopt(state);
+    let state = adopt({ ...latest.current, lines: { ...latest.current.lines, [detail]: next } });
     // As for the form's own fields (set): a mark left on a changed line would stop the next save.
     // A one-to-one's errors have no index, so .0 is left out; lines added or removed move the rest.
     const bare = (key: string) => key.replace(/\.0(?=\.)/g, '');
@@ -436,17 +462,17 @@ export function FormView({
   const fe = (field: string) => fieldErrors[field]?.[0];
 
   /**
-   * The details a save takes with these values: those whose json_config.criteria holds, as the
-   * server decides (record values over userVars). One whose criteria can't be read is left
+   * The details a save takes with these values: those whose json_config.criteria holds and
+   * whose rules don't hide them, as the server decides (record values over userVars). One whose criteria can't be read is left
    * out, with the reason.
    */
   function applicable(state: ScriptState): { nodes: DetailNode[]; problems: string[] } {
-    const vars: CriteriaVars = { ...userVars, ...fixed, ...state.values };
+    const vars: CriteriaVars = { ...aboveValues(), ...state.values };
     const problems: string[] = [];
     const nodes = tree!.filter((n) => {
       try {
         const criteria = n.detail.json_config?.criteria;
-        return criteriaPasses(typeof criteria === 'string' ? criteria : null, vars);
+        return criteriaPasses(typeof criteria === 'string' ? criteria : null, vars) && !isHidden(n.detail, vars);
       } catch (err) {
         problems.push(t('The criteria of "{name}": {error}', { name: n.detail.label_name || n.detail.field_path, error: err instanceof Error ? err.message : String(err) }));
         return false;
@@ -508,7 +534,7 @@ export function FormView({
     }
     totals.forEach((sum, field) => (out[field] = Math.round(sum * 100) / 100));
     // A view-only detail only shows what a script put there; it is never sent.
-    applicable(state).nodes.filter((n) => !isViewOnly(n.detail)).forEach((n) => (out[n.detail.field_path] = detailPayload(n, state.lines[n.detail.field_path] ?? [])));
+    applicable(state).nodes.filter((n) => !isViewOnly(n.detail)).forEach((n) => (out[n.detail.field_path] = detailPayload(n, state.lines[n.detail.field_path] ?? [], { ...aboveValues(), ...state.values })));
     if (appMetaId) out._context = { app_meta_id: appMetaId };
     return out;
   }
@@ -550,7 +576,7 @@ export function FormView({
       // Fields a script made required: the server doesn't know, so the form checks them.
       const missing = fields.filter((f) => {
         const v = before.state.values[f.field_path];
-        return before.state.required?.[f.field_path] === true && !before.state.hidden.has(f.field_path) && (v === '' || v == null || v === false);
+        return before.state.required?.[f.field_path] === true && !before.state.hidden.has(f.field_path) && !isHidden(f, { ...aboveValues(), ...before.state.values }) && (v === '' || v == null || v === false);
       });
       if (missing.length) {
         setFieldErrors(Object.fromEntries(missing.map((f) => [f.field_path, [t('Fill this in.')]])));
@@ -759,6 +785,7 @@ export function FormView({
   const groupName = (g: FormGroup) => g.name || t('General');
 
   const form = (
+    <RuleVars.Provider value={vars}>
     <LookupCriteriaProvider value={criteria}>
     {/* In a modal only .modal-scroll scrolls, so the scrollbar stops above the buttons (index.css). */}
     <form ref={formRef} onSubmit={onSubmit} className="modal-split space-y-5 tabular-nums animate-in fade-in duration-200 motion-reduce:animate-none">
@@ -893,6 +920,7 @@ export function FormView({
       )}
     </form>
     </LookupCriteriaProvider>
+    </RuleVars.Provider>
   );
 
   if (embedded) return form;

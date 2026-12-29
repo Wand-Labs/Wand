@@ -5,6 +5,7 @@ import { CodeEditor } from '@/components/CodeEditor';
 import { ArrowRight, LinkExternal01, Plus } from '@untitledui/icons';
 import { ComboField } from '../../components/ComboField';
 import { AutonumberEditor } from '../metas/AutonumberEditor';
+import { FieldRulesEditor } from '../metas/FieldRulesEditor';
 import { FormulaInput, GroupInput, LAYOUT_HINT, GROUP_TYPES, NOT_CALCULATED, renderTypeChoices } from '../metas/MetaParamsPanel';
 import type { ActionKind } from '../../lib/metaApi';
 import { cx } from '@/utils/cx';
@@ -460,6 +461,19 @@ export function ParamInspector({
       {mode === 'form' && ['string', 'integer'].includes(String(v.data_type ?? 'string')) && (
         <Section title={t('Autonumber')}>
           <AutonumberEditor key={node.key} json={json} fields={otherFields} onChange={setJson} />
+        </Section>
+      )}
+
+      {mode === 'form' && (
+        <Section title={t('Criteria')}>
+          <FieldRulesEditor
+            key={node.key}
+            json={json}
+            param={{ data_type: v.data_type ?? 'string', is_select: !!v.is_select, ref_meta_id: v.ref_meta_id ?? null }}
+            metaId={Number(self) || null}
+            fields={(siblings ?? []).filter((p) => p.field_path !== v.field_path)}
+            onChange={setJson}
+          />
         </Section>
       )}
 

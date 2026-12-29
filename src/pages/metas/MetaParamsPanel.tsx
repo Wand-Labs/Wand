@@ -19,6 +19,7 @@ import { Tooltip } from '@/components/base/tooltip/tooltip';
 import { ConfirmDialog, Modal } from '../../components/Modal';
 import { typeLook } from '../../components/TypePreview';
 import { AutonumberEditor } from './AutonumberEditor';
+import { FieldRulesEditor } from './FieldRulesEditor';
 import { MetaLookupDialog, MetaLookupField, metaChoices } from './MetaLookupField';
 import { SectionNav } from './SectionNav';
 import { LAYOUT_NAMES, layoutKind } from '../studio/tree';
@@ -1044,6 +1045,19 @@ export function MetaParamsPanel({ meta, options }: { meta: Meta; options: MetaOp
             {['form', 'model'].includes(meta.type?.code ?? '') && !form.parent_id && !layout && (
               <Section title={t("Form layout")}>
                 <GroupInput json={form.json_config} groups={groupNames(tree)} onChange={(v) => set('json_config', v)} />
+              </Section>
+            )}
+
+            {['form', 'model'].includes(meta.type?.code ?? '') && !layout && form.data_type !== 'subgrid' && (
+              <Section title={t("Criteria")}>
+                <FieldRulesEditor
+                  json={form.json_config}
+                  param={{ data_type: form.data_type, is_select: form.is_select, ref_meta_id: Number(form.ref_meta_id) || null }}
+                  metaId={meta.id}
+                  fields={allRows(tree).filter((p) => p.field_path !== form.field_path)}
+                  onChange={(v) => set('json_config', v)}
+                />
+                {fe('json_config') && <p className="text-sm text-error-primary">{fe('json_config')}</p>}
               </Section>
             )}
 
