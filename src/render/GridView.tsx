@@ -1378,7 +1378,7 @@ export function GridView({
       record_id: id,
       title: `${title(meta)} · ${name}`.slice(0, 200),
       fields: columns
-        .filter((c) => c !== nameColumn && ![...FILE_TYPES, "signature", "json", "document"].includes(c.data_type))
+        .filter((c) => c !== nameColumn && ![...FILE_TYPES, "signature", "json", "document", "connector"].includes(c.data_type))
         .slice(0, 6)
         .map((c) => ({ label: (c.label_name || c.param_name).slice(0, 100), value: shown(c).slice(0, 500) })),
     };

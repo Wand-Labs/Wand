@@ -1,3 +1,4 @@
+import { connectedOf } from './ConnectorField';
 import { FileNames } from './FileField';
 import { coordsHref, parseCoords } from './MapField';
 import { useMemo } from 'react';
@@ -96,6 +97,10 @@ export function Cell({ param, value, lookup }: { param: MetaParam; value: unknow
     case 'multifile':
     case 'document':
       return <FileNames value={value} />;
+    case 'connector': {
+      const names = connectedOf(value).map((r) => r.label).join(', ');
+      return names ? <span title={names}>{names}</span> : null;
+    }
     case 'boolean':
       return <>{value === true || value === 1 || value === '1' ? t('Yes') : t('No')}</>;
     case 'date':

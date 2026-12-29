@@ -27,7 +27,7 @@ import { ACTION_CLASSES } from '../../render/actionClass';
 const WIDTH_NAMES: Record<number, string> = { 3: 'Quarter', 4: 'Third', 6: 'Half', 8: 'Two thirds', 9: 'Three quarters', 12: 'Full width' };
 const HEIGHT_NAMES: Record<number, string> = { 1: 'Short', 2: 'Medium', 3: 'Tall' };
 
-const DATA_TYPES =['string', 'text', 'integer', 'decimal', 'boolean', 'date', 'datetime', 'time', 'map', 'json', 'detail', 'subgrid', 'signature', 'singlefile', 'multifile', 'document', 'button'];
+const DATA_TYPES =['string', 'text', 'integer', 'decimal', 'boolean', 'date', 'datetime', 'time', 'map', 'json', 'detail', 'subgrid', 'signature', 'singlefile', 'multifile', 'connector', 'document', 'button'];
 
 /**
  * A meta something can point at: a saved one (value: its id) or a screen made in this
@@ -319,7 +319,13 @@ export function ParamInspector({
               {create}
             </>
           )}
-          {!['detail', 'subgrid', 'boolean'].includes(String(v.data_type)) && (
+          {v.data_type === 'connector' && (
+            <>
+              {pick(t('Connects to'), ['datagrid', 'model'], t('The meta whose records this field connects.'))}
+              <OpenScreen onOpen={onOpen} name={refName} />
+            </>
+          )}
+          {!['detail', 'subgrid', 'boolean', 'connector'].includes(String(v.data_type)) && (
             <Toggle end
               label={t('Lookup (picks a record)')}
               isSelected={!!v.is_select}
@@ -336,7 +342,7 @@ export function ParamInspector({
               {create}
             </>
           )}
-          {!v.is_select && !['detail', 'subgrid', 'boolean'].includes(String(v.data_type)) && (
+          {!v.is_select && !['detail', 'subgrid', 'boolean', 'connector'].includes(String(v.data_type)) && (
             <TextArea
               label={t('Options list')}
               rows={3}

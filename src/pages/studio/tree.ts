@@ -387,6 +387,7 @@ const FIELD_KINDS: { id: string; label: string; icon: FC<{ className?: string }>
   { id: 'yes_no', label: 'Yes / No', icon: CheckSquare, values: { data_type: 'boolean' } },
   { id: 'options', label: 'Options list', icon: List, values: { data_type: 'string', json_config: { options: ['First', 'Second'] } } },
   { id: 'lookup', label: 'Lookup', icon: SearchLg, values: { data_type: 'integer', is_select: true } },
+  { id: 'connector', label: 'Connector', icon: Link01, values: { data_type: 'connector' }, forms: true },
   { id: 'file', label: 'File', icon: Paperclip, values: { data_type: 'singlefile' }, forms: true },
   { id: 'files', label: 'Files', icon: Paperclip, values: { data_type: 'multifile' }, forms: true },
   { id: 'signature', label: 'Signature', icon: PenTool01, values: { data_type: 'signature' }, forms: true },

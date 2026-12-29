@@ -21,7 +21,7 @@ type Token = ['num' | 'str' | 'lit' | 'name' | 'op', unknown];
 
 const FUNCTIONS = ['if', 'round', 'floor', 'ceil', 'abs', 'min', 'max', 'coalesce', 'concat', 'today', 'days', 'adddays', 'sum', 'avg', 'count'];
 const AGGREGATES = ['sum', 'avg', 'min', 'max', 'count'];
-const NOT_CALCULATED = ['detail', 'subgrid', 'singlefile', 'multifile', 'document', 'signature', 'button'];
+const NOT_CALCULATED = ['detail', 'subgrid', 'singlefile', 'multifile', 'connector', 'document', 'signature', 'button'];
 
 export class FormulaError extends Error {}
 

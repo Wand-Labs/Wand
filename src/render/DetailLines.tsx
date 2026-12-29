@@ -23,6 +23,7 @@ import { Toggle } from '@/components/base/toggle/toggle';
 import { Checkbox } from '@/components/base/checkbox/checkbox';
 import { Cell, formatNumber } from './Cell';
 import { formulaOf } from './formula';
+import { isConnector } from './ConnectorField';
 import { filledFrom, isOneToOne, lookupFields, optionsOf, primaryKey, title, visibleParams, type DetailNode } from './definitions';
 import { startValues, toPayload } from './formValues';
 import { LookupDialog, LookupField } from './LookupField';
@@ -32,6 +33,9 @@ import { EmptyArt } from '../components/EmptyArt';
 import { HelpTip } from '../components/HelpTip';
 import { FORM_ROW, lineColumnWidth } from './fieldWidth';
 import { ColumnResizer, lineWidthsKey, readColumnWidths, saveColumnWidths } from './columnWidths';
+
+/** A line's fields; only a form's own record can have connections. */
+const lineFields = (params: MetaParam[]) => visibleParams(params).filter((p) => !isConnector(p));
 
 /** Where a line keeps its own lines, by sub-detail field. A symbol, so it never mixes with field values. */
 export const SUBLINES: unique symbol = Symbol('sublines');
@@ -55,7 +59,7 @@ let lineSeq = 0;
 /** A new, empty line of this detail; its own details start with no lines, and a one-to-one with its one blank record. */
 export function blankLine(node: DetailNode): Line {
   return {
-    ...startValues(visibleParams(node.def.params), null),
+    ...startValues(lineFields(node.def.params), null),
     _key: `new-${++lineSeq}`,
     [SUBLINES]: Object.fromEntries(node.children.map((c) => [c.detail.field_path, isOneToOne(c.detail) ? [blankLine(c)] : []])),
   };
@@ -65,7 +69,7 @@ export function blankLine(node: DetailNode): Line {
 export function newLines(node: DetailNode, rows: DataRow[]): Line[] {
   return rows.map((r) => {
     const blank = blankLine(node);
-    return { ...blank, ...startValues(visibleParams(node.def.params), null, r), _key: blank._key, [SUBLINES]: blank[SUBLINES] } as Line;
+    return { ...blank, ...startValues(lineFields(node.def.params), null, r), _key: blank._key, [SUBLINES]: blank[SUBLINES] } as Line;
   });
 }
 
@@ -82,7 +86,7 @@ export function startLines(node: DetailNode, rows: unknown): Line[] {
 function toLines(node: DetailNode, rows: DataRow[]): Line[] {
   const key = primaryKey(node.def.params);
   return rows.map((r) => ({
-    ...startValues(visibleParams(node.def.params), r),
+    ...startValues(lineFields(node.def.params), r),
     _key: `${node.detail.field_path}-${r[key]}`,
     _id: String(r[key]),
     [SUBLINES]: Object.fromEntries(node.children.map((c) => [c.detail.field_path, startLines(c, r[c.detail.field_path])])),
@@ -100,7 +104,7 @@ export function detailPayload(node: DetailNode, lines: Line[]): DataRow[] | Data
  * their fields, and the fields those lines add up into (total_field) filled with the sum.
  */
 export function linesPayload(node: DetailNode, lines: Line[]): DataRow[] {
-  const fields = visibleParams(node.def.params);
+  const fields = lineFields(node.def.params);
   const key = primaryKey(node.def.params);
   return lines.map((l) => {
     const out: DataRow = { ...(l._id ? { [key]: Number(l._id) } : {}), ...toPayload(fields, l) };
@@ -170,7 +174,7 @@ export function DetailLines({
 }) {
   const { detail, def, children } = node;
   // The column pointing back at the record above is filled in by the server.
-  const columns = visibleParams(def.params).filter((p) => p.field_path !== detail.json_config?.foreign_key);
+  const columns = lineFields(def.params).filter((p) => p.field_path !== detail.json_config?.foreign_key);
   // A one-column amount (e.g. quantity) is already a column; only a product gets its own.
   const amount = detail.json_config?.amount;
   const hasAmount = Array.isArray(amount) && amount.length === 2;
@@ -485,7 +489,7 @@ export const isViewOnly = (detail: MetaParam) => detail.json_config?.view_only =
 /** A view-only detail's lines as a plain table, formatted the way grids show values. */
 function ViewOnlyLines({ node, lines }: { node: DetailNode; lines: Line[] }) {
   const { detail, def } = node;
-  const columns = visibleParams(def.params).filter((p) => p.field_path !== detail.json_config?.foreign_key);
+  const columns = lineFields(def.params).filter((p) => p.field_path !== detail.json_config?.foreign_key);
   const name = detail.label_name || title(def.meta);
 
   return (
@@ -537,7 +541,7 @@ function ViewOnlyLines({ node, lines }: { node: DetailNode; lines: Line[] }) {
  */
 function OneRecord({ node, lines, errors, prefix = '', onChange }: { node: DetailNode; lines: Line[]; errors: Record<string, string[]>; prefix?: string; onChange: (lines: Line[]) => void }) {
   const { detail, def, children } = node;
-  const fields = visibleParams(def.params).filter((p) => p.field_path !== detail.json_config?.foreign_key);
+  const fields = lineFields(def.params).filter((p) => p.field_path !== detail.json_config?.foreign_key);
   const line = lines[0] ?? blankLine(node);
   const at = `${prefix}${detail.field_path}.`;
   const name = detail.label_name || title(def.meta);

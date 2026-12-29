@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type DragEvent, type ReactNode } from 'react';
-import { ArrowRight, Calendar, CheckSquare, ChevronDown, Clock, Circle, MarkerPin01, Columns03, Edit01, EyeOff, FilterLines, Folder, Paperclip, PenTool01, Plus, SearchLg, Trash01, UploadCloud02, XClose, Zap } from '@untitledui/icons';
+import { Link01, ArrowRight, Calendar, CheckSquare, ChevronDown, Clock, Circle, MarkerPin01, Columns03, Edit01, EyeOff, FilterLines, Folder, Paperclip, PenTool01, Plus, SearchLg, Trash01, UploadCloud02, XClose, Zap } from '@untitledui/icons';
 import { cx } from '@/utils/cx';
 import { pointOf, type MenuPoint } from '../../components/ContextMenu';
 import { MENU_ICONS } from '../../render/AppView';
@@ -554,7 +554,7 @@ const MIN_COLUMN = 60;
 /** What a form field's width is called while its edge is dragged. */
 const WIDTH_NAMES: Record<FieldWidth, string> = { small: 'Small', quarter: 'Quarter', half: 'Half', full: 'Full' };
 
-const WIDE = ['text', 'detail', 'subgrid', 'multifile', 'signature', 'document', 'map'];
+const WIDE = ['text', 'detail', 'subgrid', 'multifile', 'connector', 'signature', 'document', 'map'];
 
 /** A field's place in the form grid: its width (json_config.width), else the whole row when its type needs it. */
 function fieldSpan(v: { data_type?: string | null; json_config?: unknown }): string {
@@ -585,6 +585,8 @@ function FieldMock({ p, ctx }: { p: ParamNode; ctx: CanvasCtx }) {
     case 'singlefile':
     case 'multifile':
       return <div className={cx(box, 'h-16 justify-center border-dashed')}><UploadCloud02 className="size-4" />{t('Drop files or browse')}</div>;
+    case 'connector':
+      return <div className={box}><Link01 className="size-4 text-fg-quaternary" />{ctx.targetName(p) ?? t('Search to connect…')}</div>;
     case 'button':
       return <div className="inline-flex items-center rounded-lg px-3 py-1.5 text-sm font-semibold text-secondary shadow-xs ring-1 ring-primary ring-inset">{v.label_name || v.param_name || t('Button')}</div>;
     case 'signature':

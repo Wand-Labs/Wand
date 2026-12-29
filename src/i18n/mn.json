@@ -3758,5 +3758,12 @@
   "The document one record prints as, with the rows of its workspace sections.": "Нэг бичлэг хэвлэгдэх баримт, ажлын талбарын хэсгүүдийн мөрүүдтэй нь.",
   "The exact value, or {user_id} for the person looking.": "Яг таарах утга, эсвэл үзэж буй хүнийг {user_id} гэж заана.",
   "This model’s records": "Энэ моделийн бичлэгүүд",
-  "What each field is on the timeline.": "Талбар бүр он цагийн шугам дээр юу болохыг заана."
+  "What each field is on the timeline.": "Талбар бүр он цагийн шугам дээр юу болохыг заана.",
+  "Set what “{name}” refers to: the meta whose records it connects.": "“{name}” талбар аль метагийн бичлэгүүдийг холбохыг заана уу.",
+  "Search to connect…": "Хайж холбох…",
+  "Connected to {name}": "{name}: холбосон бичлэгүүд",
+  "Connector": "Холбогч",
+  "Connects to": "Холбох мета",
+  "The meta whose records this field connects.": "Энэ талбарын холбох бичлэгүүдтэй мета.",
+  "Nothing needed: set Refers to to the meta whose records this field connects. The connections are kept in meta_record_map; no table column needed.": "Тохиргоо шаардлагагүй: холбох бичлэгүүдтэй метаг сонгоно. Холбоосууд meta_record_map хүснэгтэд хадгалагдах тул багана хэрэггүй."
 }

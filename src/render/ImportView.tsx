@@ -31,7 +31,7 @@ function kindOf(p: MetaParam): string {
  */
 export function ImportView({ def, embedded, onDone, onImported }: { def: MetaDef; embedded?: boolean; onDone?: () => void; onImported?: () => void }) {
   const { meta, params } = def;
-  const columns = params.filter((p) => !p.is_primary && !['detail', 'subgrid', 'signature', 'json', 'singlefile', 'multifile', 'document'].includes(p.data_type));
+  const columns = params.filter((p) => !p.is_primary && !['detail', 'subgrid', 'signature', 'json', 'singlefile', 'multifile', 'connector', 'document'].includes(p.data_type));
   const mode = (['insert', 'update', 'upsert'] as const).find((m) => m === meta.json_config?.mode) ?? 'insert';
 
   const [file, setFile] = useState<File | null>(null);

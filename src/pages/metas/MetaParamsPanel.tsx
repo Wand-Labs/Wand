@@ -71,7 +71,7 @@ export function renderTypeChoices(current: string) {
   return current && !RENDER_TYPES.some(([id]) => id === current) ? [...items, { id: current, label: current }] : items;
 }
 
-const DATA_TYPES = ['string', 'text', 'integer', 'decimal', 'boolean', 'date', 'datetime', 'time', 'map', 'json', 'detail', 'subgrid', 'signature', 'singlefile', 'multifile', 'document', 'gl', 'button'];
+const DATA_TYPES = ['string', 'text', 'integer', 'decimal', 'boolean', 'date', 'datetime', 'time', 'map', 'json', 'detail', 'subgrid', 'signature', 'singlefile', 'multifile', 'connector', 'document', 'gl', 'button'];
 
 /** What "Refers to" means depends on the type of the meta that owns the row. */
 function refHint(ownerType?: string | null): string {
@@ -108,6 +108,7 @@ function configHint(dataType: string, ownerType?: string | null): string {
     return t("Files dropped on the form, kept in contents and put on the record when it saves; no table column needed. Optional: { \"accept\": [\"pdf\", \"jpg\"], \"max_size\": 10240 (KB), \"max_files\": 5, \"public\": false, \"type_id\": 1 }.");
   if (dataType === 'document')
     return t("Set Ref meta to a report meta: the form opens its page to fill in, where only the fields this form lets you change can be changed. Each save keeps the PDF on the record. No table column needed. Optional: { \"keep_pdf\": false } to not keep it, \"public\", \"type_id\".");
+  if (dataType === 'connector') return t("Nothing needed: set Refers to to the meta whose records this field connects. The connections are kept in meta_record_map; no table column needed.");
   if (dataType === 'gl')
     return t("The record's journal entry. Set Ref meta to a get meta: it gets the form's values as :params (e.g. :id, :debit_amount) and returns one row per journal line with account_id, debit_amount, credit_amount, customer_id, sub_number, description. The lines show under the form, can be changed, and save with the record as its gl_book entry. One per form; no table column needed.");
   if (dataType === 'button') return t("A button on the form, labelled by this row's label; no table column needed. Pressing it runs click(['{field}'], () => { … }) in the form's On change script (dblclick(…) for a double-click).");
@@ -335,7 +336,7 @@ export const GROUP_TYPES: [string, string][] = [
 ];
 
 /** Param types that hold no value of their own, so they can't be calculated. */
-export const NOT_CALCULATED = ['detail', 'subgrid', 'singlefile', 'multifile', 'document', 'gl', 'signature', 'button'];
+export const NOT_CALCULATED = ['detail', 'subgrid', 'singlefile', 'multifile', 'connector', 'document', 'gl', 'signature', 'button'];
 
 /**
  * A field's formula (expression_string): with one, forms work it out and keep it read-only.
@@ -906,7 +907,7 @@ export function MetaParamsPanel({ meta, options }: { meta: Meta; options: MetaOp
                   <MetaLookupField
                     label={t("Refers to")}
                     isOptional
-                    labelTooltip={meta.type?.code === 'model' && form.data_type === 'subgrid' ? t('The model or other meta shown as a section when a record is opened. Its lookup to this model keeps it to that record.') : refHint(meta.type?.code)}
+                    labelTooltip={meta.type?.code === 'model' && form.data_type === 'subgrid' ? t('The model or other meta shown as a section when a record is opened. Its lookup to this model keeps it to that record.') : form.data_type === 'connector' ? t('The meta whose records this field connects.') : refHint(meta.type?.code)}
                     value={form.ref_meta_id}
                     onChange={(v) => set('ref_meta_id', v)}
                     hint={fe('ref_meta_id')}

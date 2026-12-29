@@ -31,6 +31,7 @@ import { useDrilldown } from './drilldown';
 import { LookupCriteriaProvider, type LookupCriteria } from './lookupCriteria';
 import { lineChanges, runScript, scriptChanges, scriptsOf, usesClicks, type ScriptContext, type ScriptEvent, type ScriptKind, type ScriptState } from './formScript';
 import { LookupField } from './LookupField';
+import { ConnectorField, isConnector } from './ConnectorField';
 import { FileField } from './FileField';
 import { MapField } from './MapField';
 import { DocumentCard, DocumentEditor } from './DocumentEditor';
@@ -50,7 +51,7 @@ import { FORM_GRID, FORM_ROW, formSpan, widthOf } from './fieldWidth';
 
 /** A field's place in the form grid: its width (json_config.width), else the whole row when its type needs it. */
 const span = (f: MetaParam) =>
-  formSpan(f, f.render_type === 'textarea' || f.data_type === 'text' || f.data_type === 'boolean' || f.data_type === 'document' || f.data_type === 'map' || isFileParam(f));
+  formSpan(f, f.render_type === 'textarea' || f.data_type === 'text' || f.data_type === 'boolean' || f.data_type === 'document' || f.data_type === 'map' || isConnector(f) || isFileParam(f));
 
 const pulse = 'animate-pulse motion-reduce:animate-none';
 
@@ -1098,6 +1099,10 @@ function Field({
 
   if (isFileParam(f)) {
     return <FileField param={f} value={String(value)} error={error} required={common.isRequired} onChange={onChange} />;
+  }
+
+  if (isConnector(f)) {
+    return <ConnectorField {...common} {...locked} param={f} value={String(value)} onChange={onChange} />;
   }
 
   if (f.is_select && f.ref_meta_id) {
