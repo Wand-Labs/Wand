@@ -177,6 +177,8 @@ export interface MetaParam {
   display_field: string | null;
   /** A lookup: the looked-up record's field it stores (empty: id). */
   value_field: string | null;
+  /** On a form with no table: the setting this field keeps its value in (backend: UserSettings). */
+  config?: string | null;
   /** A lookup: the field it shows, worked out by the server. Read only. */
   display_as?: string | null;
   /**

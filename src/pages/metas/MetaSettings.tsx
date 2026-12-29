@@ -1359,19 +1359,20 @@ export function FormSettingsPanel({ meta, options }: { meta: Meta; options: Meta
   const [saveAndAdd, setSaveAndAdd] = useState(config.save_and_add !== false);
   const [layout, setLayout] = useState(typeof config.layout === 'string' ? config.layout : '');
   const [dedupe, setDedupe] = useState(config.remove_duplicates === true);
-  const [saved, setSaved] = useState(() => JSON.stringify([printId, saveAndAdd, layout, dedupe]));
+  const [forCompany, setForCompany] = useState(config.settings_for === 'company');
+  const [saved, setSaved] = useState(() => JSON.stringify([printId, saveAndAdd, layout, dedupe, forCompany]));
   // A canvas of this form shows the layout as soon as it is picked.
   useEffect(() => {
     window.dispatchEvent(new CustomEvent(FORM_LAYOUT_EVENT, { detail: { metaId: meta.id, layout } }));
   }, [meta.id, layout]);
   const { busy, error, run } = useSaving();
-  const dirty = JSON.stringify([printId, saveAndAdd, layout, dedupe]) !== saved;
+  const dirty = JSON.stringify([printId, saveAndAdd, layout, dedupe, forCompany]) !== saved;
   const reports = options.filter((o) => o.type === 'report' || (o.type === 'model' && o.id === meta.id));
-  const formState = JSON.stringify([printId, saveAndAdd, layout, dedupe]);
+  const formState = JSON.stringify([printId, saveAndAdd, layout, dedupe, forCompany]);
   const narrow = useContext(NarrowSettings);
   useAutoSave(narrow, formState, dirty, () =>
     run(async () => {
-      await saveConfig(meta.id, { print_meta_id: printId ? Number(printId) : null, save_and_add: saveAndAdd, remove_duplicates: dedupe, layout: layout || null });
+      await saveConfig(meta.id, { print_meta_id: printId ? Number(printId) : null, save_and_add: saveAndAdd, remove_duplicates: dedupe, layout: layout || null, settings_for: forCompany ? 'company' : null });
       setSaved(formState);
     }),
   );
@@ -1389,8 +1390,8 @@ export function FormSettingsPanel({ meta, options }: { meta: Meta; options: Meta
           showTextWhileLoading
           onPress={() =>
             run(async () => {
-              await saveConfig(meta.id, { print_meta_id: printId ? Number(printId) : null, save_and_add: saveAndAdd, remove_duplicates: dedupe, layout: layout || null });
-              setSaved(JSON.stringify([printId, saveAndAdd, layout, dedupe]));
+              await saveConfig(meta.id, { print_meta_id: printId ? Number(printId) : null, save_and_add: saveAndAdd, remove_duplicates: dedupe, layout: layout || null, settings_for: forCompany ? 'company' : null });
+              setSaved(JSON.stringify([printId, saveAndAdd, layout, dedupe, forCompany]));
             })
           }
         >
@@ -1417,6 +1418,11 @@ export function FormSettingsPanel({ meta, options }: { meta: Meta; options: Meta
         <SettingRow title={t('Remove duplicates')} hint={t('A new record whose unique fields all match one already there updates that one instead.')}>
           <Toggle label={t('Update the matching record')} isSelected={dedupe} onChange={setDedupe} />
         </SettingRow>
+        {!meta.table_name && (
+          <SettingRow title={t('Settings')} hint={t('For fields with a setting code: everyone in the company shares one value, or each person keeps their own.')}>
+            <Toggle label={t('Same for the whole company')} isSelected={forCompany} onChange={setForCompany} />
+          </SettingRow>
+        )}
         <SettingRow title={t('Save and print')} hint={reports.length ? t('The report it prints. None: no button.') : t('Make a report meta on this table first.')}>
           <MetaLookupField aria-label={t('Print with')} placeholder={t('No printing')} value={printId} onChange={setPrintId} items={metaChoices(reports)} />
         </SettingRow>

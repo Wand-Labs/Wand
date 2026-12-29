@@ -183,6 +183,8 @@ interface ParamForm {
   /** How a consolidate merges this field (GroupType); empty: first. */
   group_type: string;
   description: string;
+  /** The setting it keeps its value in, on a form with no table. */
+  config: string;
   /** json_config as text; it must be valid JSON. */
   json_config: string;
 }
@@ -253,6 +255,7 @@ function emptyParam(order: number, parentId: number | null): ParamForm {
     column_width: '',
     expression_string: '',
     description: '',
+    config: '',
     group_type: '',
     json_config: '',
   };
@@ -285,6 +288,7 @@ function toParamForm(p: MetaParam): ParamForm {
     column_width: p.column_width ?? '',
     expression_string: p.expression_string ?? '',
     description: p.description ?? '',
+    config: p.config ?? '',
     group_type: p.group_type ?? '',
     json_config: p.json_config ? JSON.stringify(p.json_config, null, 2) : '',
   };
@@ -317,6 +321,7 @@ function toParamInput(f: ParamForm): MetaParamInput {
     column_width: f.column_width.trim() || null,
     expression_string: f.expression_string.trim() || null,
     description: f.description.trim() || null,
+    config: f.config.trim() || null,
     group_type: (f.group_type || null) as MetaParam['group_type'],
     json_config: f.json_config.trim() ? (JSON.parse(f.json_config) as Record<string, unknown>) : null,
   };
@@ -974,6 +979,21 @@ export function MetaParamsPanel({ meta, options }: { meta: Meta; options: MetaOp
                 )}
               </div>
             </Section>
+            )}
+
+            {((typeCode === 'form' && !meta.table_name && !layout && !NOT_CALCULATED.includes(form.data_type)) || form.config) && (
+              <Section title={t("Setting")}>
+                <Input
+                  label={t("Setting code")}
+                  isOptional
+                  labelTooltip={t("The form saves this field as a setting instead of in a table. Scripts read it with getConfig('code'). Use one code on several forms to share the setting.")}
+                  placeholder={`${meta.code}.${form.field_path || form.param_name || 'field'}`}
+                  value={form.config}
+                  onChange={(v) => set('config', v)}
+                  isInvalid={!!fe('config')}
+                  hint={fe('config')}
+                />
+              </Section>
             )}
 
             {['form', 'excel_import', 'model'].includes(meta.type?.code ?? '') && ['string', 'integer'].includes(form.data_type) && (

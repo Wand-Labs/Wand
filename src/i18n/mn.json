@@ -3805,5 +3805,9 @@
   "Every list, lookup, chart and form of this model shows only the records of the person’s own company.": "Энэ моделийн бүх жагсаалт, сонголт, диаграм, форм зөвхөн тухайн хүний компанийн бичлэгийг харуулна.",
   "Show every company all records?": "Бүх компанид бүх бичлэгийг харуулах уу?",
   "People of every company who can open this model will see and, where allowed, change each other’s records. Each record keeps its company, so you can switch the filter on again.": "Энэ моделийг нээж чадах бүх компанийн хүмүүс бие биеийнхээ бичлэгийг харж, эрхтэй бол өөрчилнө. Бичлэг бүр компаниа хадгалдаг тул шүүлтийг дахин асааж болно.",
-  "Show all records": "Бүх бичлэгийг харуулах"
+  "Show all records": "Бүх бичлэгийг харуулах",
+  "Setting code": "Тохиргооны код",
+  "The form saves this field as a setting instead of in a table. Scripts read it with getConfig('code'). Use one code on several forms to share the setting.": "Форм энэ талбарыг хүснэгтэд биш тохиргоо болгон хадгална. Скрипт getConfig('code') гэж уншина. Хэд хэдэн формд нэг код ашиглавал тохиргоог хуваалцана.",
+  "For fields with a setting code: everyone in the company shares one value, or each person keeps their own.": "Тохиргооны кодтой талбаруудад: компанийн бүх хүн нэг утга хэрэглэх эсвэл хүн бүр өөрийнхөө утгыг хадгална.",
+  "Same for the whole company": "Компанийн хэмжээнд нэг утга"
 }

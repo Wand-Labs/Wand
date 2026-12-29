@@ -141,7 +141,9 @@ export function FormView({
   // After Save and add on a record being edited, the form goes on with a new one.
   const [adding, setAdding] = useState(false);
   useEffect(() => setAdding(false), [recordId]);
-  const currentId = adding ? null : (recordId ?? null);
+  // A form of settings (fields with a setting code, no table): its one record is the settings themselves.
+  const isSettings = !def?.meta.table_name && !!def?.params.some((p) => p.config);
+  const currentId = isSettings ? 'settings' : adding ? null : (recordId ?? null);
   // Bumped to start a fresh new record.
   const [fresh, setFresh] = useState(0);
   // A record just saved with Save and print, shown with its report; closing goes on.
@@ -505,6 +507,11 @@ export function FormView({
 
   /** What follows a save: close or go on (save), start a new record (add), or print it first (print). */
   function afterSave(row: DataRow, next: 'save' | 'add') {
+    if (isSettings) {
+      // Read again: an emptied setting goes back to the company's.
+      setFresh((n) => n + 1);
+      setSaved(true);
+    }
     const startNew = next === 'add' || (!embedded && !currentId);
     if (startNew) {
       setAdding(true);
@@ -571,7 +578,7 @@ export function FormView({
     if (midStep) goNext();
     else submit('save');
   }
-  const canAdd = config.save_and_add !== false && (embedded || !!currentId);
+  const canAdd = !isSettings && config.save_and_add !== false && (embedded || !!currentId);
   // Like the buttons: on a wizard step before the last both go Next; without Save and add, Ctrl+Shift+S just saves.
   shortcut.current = (kind) => {
     if (saving || printing || editing || showHistory) return;
@@ -758,7 +765,7 @@ export function FormView({
           <div role="status" className="flex gap-3 rounded-xl bg-success-primary p-4 ring-1 ring-success-secondary ring-inset">
             <CheckCircle className="size-5 shrink-0 text-fg-success-primary" aria-hidden="true" />
             <div className="text-sm text-success-primary">
-              <p className="font-medium">{t('Saved. You can add another one.')}</p>
+              <p className="font-medium">{isSettings ? t('Saved') : t('Saved. You can add another one.')}</p>
               {alsoSaved.length > 0 && <p>{t('Also saved: {records}.', { records: alsoSaved.map((r) => (r.id ? `${r.process} #${r.id}` : r.process)).join(', ') })}</p>}
             </div>
           </div>
@@ -792,7 +799,7 @@ export function FormView({
       </div>
 
       <div className="modal-footer flex justify-end gap-2 border-t border-secondary pt-4">
-        {currentId && def?.meta.is_log && (
+        {currentId && !isSettings && def?.meta.is_log && (
           <Button size="xs" color="tertiary" iconLeading={ClockRewind} className="mr-auto" onPress={() => setShowHistory(true)}>
             {t('History')}
           </Button>
