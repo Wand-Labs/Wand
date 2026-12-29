@@ -3846,5 +3846,7 @@
   "Picked in {name}": "{name}: сонгосон",
   "multiselect": "олон сонголт",
   "Multiselect": "Олон сонголт",
-  "Picks several records in one field and saves each as a line. Refers to a form or model that describes a line and has a lookup field.": "Нэг талбарт олон бичлэг сонгож, тус бүрийг мөр болгон хадгална. Мөрийг тодорхойлсон, сонголттой талбартай маягт эсвэл моделийг заана."
+  "Picks several records in one field and saves each as a line. Refers to a form or model that describes a line and has a lookup field.": "Нэг талбарт олон бичлэг сонгож, тус бүрийг мөр болгон хадгална. Мөрийг тодорхойлсон, сонголттой талбартай маягт эсвэл моделийг заана.",
+  "The new record was saved, but it is not one of this field's choices.": "Шинэ бичлэг хадгалагдсан ч энэ талбарын сонголтод тохирохгүй байна.",
+  "Actions for {name}": "{name}: үйлдлүүд"
 }

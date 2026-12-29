@@ -55,6 +55,7 @@ export function TagPicker({ picked, onAdd, onRemove, placeholder, tagsLabel, isD
       <LookupField
         key={picks}
         {...field}
+        canAdd
         // The box is empty between picks: what is picked fills the field in.
         isRequired={field.isRequired && !picked.length}
         value=""

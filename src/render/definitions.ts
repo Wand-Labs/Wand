@@ -239,8 +239,8 @@ export function useLookupLabels(params: MetaParam[]): Map<string, Map<string, st
   return labels;
 }
 
-/** Choices for a lookup param: up to 100 records from the meta it refers to. */
-export function useLookup(param: MetaParam | undefined, scope?: Record<string, string>) {
+/** Choices for a lookup param: up to 100 records from the meta it refers to. round: bumped to load them again. */
+export function useLookup(param: MetaParam | undefined, scope?: Record<string, string>, round = 0) {
   const refId = param?.is_select ? param.ref_meta_id : null;
   const fieldsKey = param ? JSON.stringify(lookupFields(param)) : '';
   const scopeKey = scope ? JSON.stringify(scope) : '';
@@ -257,7 +257,7 @@ export function useLookup(param: MetaParam | undefined, scope?: Record<string, s
     return () => {
       live = false;
     };
-  }, [refId, fieldsKey, scopeKey]);
+  }, [refId, fieldsKey, scopeKey, round]);
 
   return options;
 }

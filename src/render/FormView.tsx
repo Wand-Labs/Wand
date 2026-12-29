@@ -1166,7 +1166,7 @@ function Field({
   }
 
   if (f.is_select && f.ref_meta_id) {
-    return <LookupField {...common} {...locked} param={f} value={String(value)} onChange={(v, row) => onChange(v, filledFrom(f, row))} />;
+    return <LookupField {...common} {...locked} canAdd param={f} value={String(value)} onChange={(v, row) => onChange(v, filledFrom(f, row))} />;
   }
 
   if (options) {

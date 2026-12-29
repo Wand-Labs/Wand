@@ -85,7 +85,6 @@ export function ComboField({
           setText(next);
           setShowAll(false);
           onSearch?.(next);
-          if (next === '' && value) onChange('');
         }}
         onOpenChange={(open, trigger) => open && trigger === 'manual' && setShowAll(true)}
         defaultFilter={contains}
@@ -124,6 +123,8 @@ export function ComboField({
             </Label>
           )}
           <Input
+            // Only a person emptying it clears the value: React Aria empties the text itself until a newly picked choice is in its list.
+            onInput={(e) => e.currentTarget.value === '' && value && onChange('')}
             placeholder={placeholder}
             className={cx(
               'min-w-0 flex-1 truncate bg-transparent py-2 pl-3 font-medium text-primary outline-hidden placeholder:font-normal placeholder:text-placeholder',

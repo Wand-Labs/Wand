@@ -2445,7 +2445,7 @@ export function ActionDialog({
   consolidate?: Consolidating;
   onClose: () => void;
   /** next "new": the form stays open for another record. */
-  onSaved: (next?: "new") => void;
+  onSaved: (next: "new" | undefined, row: DataRow) => void;
   /** The grid's name: full screen goes in place of the grid, with a way back to it. */
   backTo?: string;
 }) {
@@ -2485,7 +2485,7 @@ export function ActionDialog({
       defaults={starts ? { ...starts, ...running.defaults } : running.defaults}
       embedded
       onCancel={close}
-      onSaved={(_, next) => onSaved(next)}
+      onSaved={(row, next) => onSaved(next, row)}
     />
   );
 

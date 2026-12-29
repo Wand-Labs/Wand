@@ -17,6 +17,8 @@ import { PrintDialog, printsRecords } from './PrintDialog';
 import { ServiceDialog } from './ServiceDialog';
 import { t } from '@/i18n';
 
+export type RecordChange = { action: MetaAction; row?: DataRow; more?: boolean };
+
 /**
  * A screen of records other than a grid (a gantt, a calendar) with the grid's buttons (meta_actions)
  * and drilldown: buttons needing no record go in its toolbar; a record's right-click menu has its
@@ -32,23 +34,26 @@ export function useRecordActions({
   onChanged,
   onError,
   addDefaults,
+  inLookup,
 }: {
   meta: Meta;
   params: MetaParam[];
   scope?: Filters;
   /** How a record is named in menus and dialogs. */
   nameOf: (row: DataRow) => string;
-  /** A button changed records: they are to be loaded again. */
-  onChanged: () => void;
+  /** A button changed records: they are to be loaded again. done: the button, its record (the saved one, from a form) and whether its form stays open for another. */
+  onChanged: (done: RecordChange) => void;
   onError: (message: string) => void;
   /** What an Add button's form starts with when nothing else is given. */
-  addDefaults?: () => DataRow;
+  addDefaults?: () => DataRow | undefined;
+  /** Inside a lookup: no drilldown, which would lose what is being filled in, and a record's menu holds only what is for it. */
+  inLookup?: boolean;
 }) {
   const actions = useActions(meta.id);
   const { can } = useAuth();
   const userVars = useUserVars();
   const drill = useDrilldown();
-  const rowDrill = drill ? drilldownOf(meta.json_config) : null;
+  const rowDrill = drill && !inLookup ? drilldownOf(meta.json_config) : null;
   const key = primaryKey(params);
   const [running, setRunning] = useState<Running | null>(null);
   const [deleting, setDeleting] = useState<Running | null>(null);
@@ -90,7 +95,7 @@ export function useRecordActions({
   };
 
   const entries = (row: DataRow): MenuEntry[] => {
-    const forRow = usable.filter((a) => fits(a, row));
+    const forRow = usable.filter((a) => fits(a, row) && (!inLookup || a.needs_row));
     const entry = (a: MetaAction): MenuEntry => ({ key: `a${a.id}`, label: a.label, icon: iconOf(a), danger: a.action === 'delete', onSelect: () => run(a, row) });
     return [
       ...(rowDrill ? [{ key: 'drill', label: rowDrill.label || t('Open'), icon: ArrowUpRight, onSelect: () => openDrill(row) }] : []),
@@ -101,6 +106,8 @@ export function useRecordActions({
     ];
   };
   const prints = printsRecords(meta);
+  /** Something in the menu is for the record itself. */
+  const forRecords = !!rowDrill || prints || usable.some((a) => a.needs_row);
   const hasMenu = !!rowDrill || usable.length > 0 || prints;
 
   /** For a record's onContextMenu: its menu, when it has anything in it. */
@@ -116,7 +123,7 @@ export function useRecordActions({
     setDeleteBusy(true);
     try {
       await dataApi.remove(deleting.action.form_meta_id, actionParams(deleting.action, deleting.row, key).id || String(deleting.row[key]));
-      onChanged();
+      onChanged(deleting);
     } catch (err) {
       onError(err instanceof ApiError ? err.message : t('The record could not be deleted.'));
     } finally {
@@ -128,7 +135,7 @@ export function useRecordActions({
   const rowName = (row?: DataRow) => (row ? nameOf(row) : '');
   const done = () => {
     setRunning(null);
-    onChanged();
+    onChanged(running!);
   };
   const formId = running?.action.form_meta_id;
 
@@ -170,9 +177,9 @@ export function useRecordActions({
           rowName={rowName(running.row)}
           scope={scope}
           onClose={() => setRunning(null)}
-          onSaved={(next) => {
+          onSaved={(next, row) => {
             if (next !== 'new') setRunning(null);
-            onChanged();
+            onChanged({ action: running.action, row, more: next === 'new' });
           }}
         />
       )}
@@ -189,5 +196,5 @@ export function useRecordActions({
     </>
   );
 
-  return { toolbar, add, editForm, run, openRecord, canOpen: !!rowDrill || usable.some((a) => a.action === 'edit'), openMenu, hasMenu, element };
+  return { toolbar, add, editForm, run, openRecord, canOpen: !!rowDrill || usable.some((a) => a.action === 'edit'), openMenu, hasMenu, forRecords, element };
 }
