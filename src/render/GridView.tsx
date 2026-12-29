@@ -90,6 +90,7 @@ import { morphFrom } from "@/lib/morph";
 import { FormView, type Consolidating } from "./FormView";
 import { GridFilters, type Filters } from "./GridFilters";
 import { FilterIcon, type FilterIconHandle } from "../components/animated-icons/FilterIcon";
+import { PivotView, pivotParams } from "./PivotView";
 import { GridSidebar, readFiltersFolded, saveFiltersFolded } from "./GridSidebar";
 import { ImportView } from "./ImportView";
 import {
@@ -647,9 +648,14 @@ export function GridView({
     };
   }, [meta.id]);
   const widgetView = widgetViews.find((v) => String(v.id) === viewKey) ?? null;
+  // Any grid's records can be pivoted, except a bare one's, which has no toolbar to switch from.
+  const pivots = !bare && pivotParams(visibleParams(params)).length > 0;
+  const pivotView = pivots && viewKey === "pivot";
   const pickView = (next: string) => {
     setViewKey(next);
     saveGridView(meta.id, next);
+    // A pivot has no rows to pick, so the row buttons must not act on one picked before.
+    if (next === "pivot") setSelected(null);
   };
   // The column order this person dragged to, by field; columns it doesn't name keep to the end.
   const [order, setOrder] = useState(() => readColumnOrder(meta.id));
@@ -1542,11 +1548,11 @@ export function GridView({
   // The Table | widget view switch: in the toolbar, or (the page's main grid) level with the page's breadcrumb.
   const pageTools = usePageTools();
   const toolsAbove = fill && pageTools ? pageTools : null;
-  const viewSwitch = widgetViews.length > 0 && (
+  const viewSwitch = (pivots || widgetViews.length > 0) && (
     <SlidingButtonGroup
       aria-label={t("View")}
-      value={widgetView ? String(widgetView.id) : "table"}
-      options={[{ id: "table", label: t("Table") }, ...widgetViews.map((v) => ({ id: String(v.id), label: v.widget.name }))]}
+      value={pivotView ? "pivot" : widgetView ? String(widgetView.id) : "table"}
+      options={[{ id: "table", label: t("Table") }, ...widgetViews.map((v) => ({ id: String(v.id), label: v.widget.name })), ...(pivots ? [{ id: "pivot", label: t("Pivot") }] : [])]}
       onChange={pickView}
     />
   );
@@ -1724,7 +1730,17 @@ export function GridView({
             />
           )}
 
-          {widgetView ? (
+          {pivotView ? (
+            <PivotView
+              metaId={meta.id}
+              columns={allColumns}
+              statuses={statuses}
+              query={{ search, filter: { ...filters, ...fixed }, scope }}
+              reload={reload}
+              label={label ?? title(meta)}
+              className={fillHeight !== undefined ? "min-h-0" : undefined}
+            />
+          ) : widgetView ? (
             <div
               aria-busy={fetching}
               className={cx("grid-scroll overflow-auto", fillHeight !== undefined && "min-h-0 flex-1", slow && result && "opacity-50")}
@@ -2073,7 +2089,7 @@ export function GridView({
           {/* Always shown, even on one page, so it doesn't jump away when a filter narrows the rows. Outside the card,
               like the toolbar: no line, lined up with the card's edges. A bare grid (a subgrid) shows it only when its
               rows don't fit one page, so none are left out of sight. */}
-          {result && (!bare || result.last_page > 1) && (
+          {result && !pivotView && (!bare || result.last_page > 1) && (
             <PaginationCardMinimal
               className="grid-controls border-t-0 px-0 pt-3 pb-0 md:px-0"
               page={result.current_page}
@@ -2093,7 +2109,7 @@ export function GridView({
           )}
           {/* While the first page loads: the pager's shape under the skeleton rows (record count left; page,
               size and arrows right), so the rows don't jump when the real pager comes. */}
-          {!result && !error && !bare && (
+          {!result && !error && !bare && !pivotView && (
             <div aria-hidden className="grid-controls flex items-center gap-2 pt-3">
               <div className="h-3 w-36 animate-pulse rounded bg-tertiary motion-reduce:animate-none" />
               <div className="ml-auto flex items-center gap-2">

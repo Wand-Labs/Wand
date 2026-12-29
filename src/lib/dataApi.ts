@@ -64,6 +64,31 @@ export interface Facet {
   count: number;
 }
 
+/** What a pivot's cells hold; show: the value itself. */
+export type PivotAgg = 'count' | 'sum' | 'avg' | 'min' | 'max' | 'show';
+
+/** One row or column of a pivot: its values, one per field, and its total. */
+export interface PivotLine {
+  key: unknown[];
+  value: unknown;
+  /** agg show: how many different values it stands for. */
+  different: number;
+}
+
+/** A grid's records grouped down the rows and across the columns, with totals over the records. */
+export interface PivotResult {
+  rows: PivotLine[];
+  cols: PivotLine[];
+  /** [row, column, value, different], for those that have records. */
+  cells: [number, number, unknown, number][];
+  total: unknown;
+  /** Names of looked-up records, by field and value. */
+  labels: Record<string, Record<string, string>>;
+  /** More rows than a pivot shows. */
+  truncated: boolean;
+  missing_filters: string[];
+}
+
 /** A statement meta's rows, ordered by its groups, with totals over every matching row. */
 export interface StatementResult {
   rows: DataRow[];
@@ -147,6 +172,9 @@ export const dataApi = {
   /** For a grid's sidebar: how many records have each value of these filter fields, under the other filters. */
   facets: (metaId: number, fields: string[], q: Pick<ListQuery, 'search' | 'filter' | 'scope'> = {}) =>
     api<Record<string, Facet[]>>(`/metas/${metaId}/facets?${[queryString({ ...q }).slice(1), ...fields.map((f) => `fields[]=${encodeURIComponent(f)}`)].filter(Boolean).join('&')}`),
+  /** The records these filters leave, grouped by the picked fields (field, or a date as field:month). */
+  pivot: (metaId: number, { rows, cols, agg, value }: { rows: string[]; cols: string[]; agg: PivotAgg; value: string }, q: Pick<ListQuery, 'search' | 'filter' | 'scope'> = {}) =>
+    api<PivotResult>(`/metas/${metaId}/pivot${queryString({ ...q, agg, value, rows: { ...rows }, cols: { ...cols } })}`),
   statement: (metaId: number, q: Pick<ListQuery, 'search' | 'filter' | 'scope'> = {}) => api<StatementResult>(`/metas/${metaId}/statement${queryString({ ...q })}`),
   get: (metaId: number, id: number | string) => api<DataRow>(`/metas/${metaId}/data/${id}`),
   /** A record's logged saves, newest first (metas with is_log). */
