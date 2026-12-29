@@ -157,7 +157,7 @@ export function FormView({
   const { tree, error: lineDefError } = useDetailTree(def);
   const details = useMemo(() => (tree ?? []).map((n) => n.detail), [tree]);
   // What a detail's criteria can use besides the form's values, as the server gives it (Criteria::userVars).
-  const { user } = useAuth();
+  const { user, refreshSession } = useAuth();
   const appMetaId = useAppMetaId();
   const userVars = useUserVars();
 
@@ -511,6 +511,8 @@ export function FormView({
       // Read again: an emptied setting goes back to the company's.
       setFresh((n) => n + 1);
       setSaved(true);
+      // Default values, filters and criteria use settings too.
+      refreshSession().catch(() => undefined);
     }
     const startNew = next === 'add' || (!embedded && !currentId);
     if (startNew) {

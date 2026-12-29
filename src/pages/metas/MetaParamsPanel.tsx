@@ -991,7 +991,7 @@ export function MetaParamsPanel({ meta, options }: { meta: Meta; options: MetaOp
                   value={form.config}
                   onChange={(v) => set('config', v)}
                   isInvalid={!!fe('config')}
-                  hint={fe('config')}
+                  hint={fe('config') ?? (form.config ? t('In queries :{name}, in default values and filters {{name}}, in criteria {name}.', { name: `config_${form.config.trim().replace(/\W/g, '_')}` }) : undefined)}
                 />
               </Section>
             )}

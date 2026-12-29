@@ -3809,5 +3809,6 @@
   "Setting code": "Тохиргооны код",
   "The form saves this field as a setting instead of in a table. Scripts read it with getConfig('code'). Use one code on several forms to share the setting.": "Форм энэ талбарыг хүснэгтэд биш тохиргоо болгон хадгална. Скрипт getConfig('code') гэж уншина. Хэд хэдэн формд нэг код ашиглавал тохиргоог хуваалцана.",
   "For fields with a setting code: everyone in the company shares one value, or each person keeps their own.": "Тохиргооны кодтой талбаруудад: компанийн бүх хүн нэг утга хэрэглэх эсвэл хүн бүр өөрийнхөө утгыг хадгална.",
-  "Same for the whole company": "Компанийн хэмжээнд нэг утга"
+  "Same for the whole company": "Компанийн хэмжээнд нэг утга",
+  "In queries :{name}, in default values and filters {{name}}, in criteria {name}.": "Query-д :{name}, анхны утга болон шүүлтүүрт {{name}}, нөхцөлд {name}."
 }
