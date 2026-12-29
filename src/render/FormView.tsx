@@ -414,6 +414,14 @@ export function FormView({
     const changes = lineChanges(latest.current.lines[detail] ?? [], next);
     let state: ScriptState = { ...latest.current, lines: { ...latest.current.lines, [detail]: next } };
     adopt(state);
+    // As for the form's own fields (set): a mark left on a changed line would stop the next save.
+    // A one-to-one's errors have no index, so .0 is left out; lines added or removed move the rest.
+    const bare = (key: string) => key.replace(/\.0(?=\.)/g, '');
+    const mended = changes.map((c) => bare([detail, ...c.at.flatMap((i, n) => (n < c.path.length ? [i, c.path[n]] : c.field ? [i, c.field] : ['']))].join('.')));
+    setFieldErrors((errors) => {
+      const left = Object.entries(errors).filter(([key]) => !mended.some((f) => (f.endsWith('.') ? bare(key).startsWith(f) : bare(key) === f)));
+      return left.length === Object.keys(errors).length ? errors : Object.fromEntries(left);
+    });
     if (!lineScripts[detail]?.event && !scripts.event) return;
     for (const c of changes) {
       // A line of a line changed: its detail reads as a path ('lines.deliveries'), at its index at each level.

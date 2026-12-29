@@ -13,7 +13,7 @@ export function widthOf(p: { json_config?: unknown }): FieldWidth | null {
 /** The form grid: four columns from sm up. */
 export const FORM_GRID = 'sm:grid-cols-4';
 /** Something across a whole form row (a detail, a group heading). */
-export const FORM_ROW = 'sm:col-span-4';
+export const FORM_ROW = 'min-w-0 sm:col-span-4';
 
 /** A field's place in the form grid: its width, else the whole row when its type needs it (wide), else a half. */
 export function formSpan(p: { json_config?: unknown }, wide: boolean): string {

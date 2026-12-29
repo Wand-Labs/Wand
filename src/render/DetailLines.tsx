@@ -18,6 +18,7 @@ import { limitsOf } from './dateLimits';
 import { IconAction } from '../components/ui';
 import { Button } from '@/components/base/buttons/button';
 import { Input } from '@/components/base/input/input';
+import { PaginationCardMinimal } from '@/components/application/pagination/pagination';
 import { DecimalInput } from '@/components/DecimalInput';
 import { Toggle } from '@/components/base/toggle/toggle';
 import { Checkbox } from '@/components/base/checkbox/checkbox';
@@ -152,6 +153,57 @@ function useViewWidth() {
   }, []);
 }
 
+const LINE_PAGE_SIZES = [10, 25, 50, 100];
+
+/**
+ * Lines shown a page at a time once there are more than the smallest page holds. All of them stay
+ * in the form (totals, scripts, saving); only the page is drawn. The page size is kept per line
+ * form in this browser. bad: the first line with an error, whose page opens.
+ */
+function useLinePages(lines: Line[], lineFormId: number, bad = -1) {
+  const storageKey = `line_page_size_${lineFormId}`;
+  const [size, setSize] = useState(() => {
+    try {
+      const saved = Number(localStorage.getItem(storageKey));
+      return LINE_PAGE_SIZES.includes(saved) ? saved : LINE_PAGE_SIZES[0];
+    } catch {
+      return LINE_PAGE_SIZES[0];
+    }
+  });
+  const [wanted, setPage] = useState(1);
+  const pages = Math.max(1, Math.ceil(lines.length / size));
+  const page = Math.min(wanted, pages);
+  const from = (page - 1) * size;
+  /** Opens the page the line at this index is on. */
+  const showLine = (index: number) => setPage(Math.floor(index / size) + 1);
+  useEffect(() => {
+    if (bad >= 0) showLine(bad);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only when a save finds errors, not as each one is fixed
+  }, [bad >= 0]);
+
+  const bar = lines.length > LINE_PAGE_SIZES[0] && (
+    <PaginationCardMinimal
+      className="border-t-0 px-0 pt-2 pb-0 md:px-0"
+      page={page}
+      total={pages}
+      pageSize={size}
+      pageSizes={LINE_PAGE_SIZES}
+      records={lines.length}
+      onPageChange={(p) => setPage(Math.max(1, p))}
+      onPageSizeChange={(n) => {
+        setSize(n);
+        setPage(Math.floor(from / n) + 1);
+        try {
+          localStorage.setItem(storageKey, String(n));
+        } catch {
+          // Storage can be blocked; the size still holds for this visit.
+        }
+      }}
+    />
+  );
+  return { from, shown: lines.slice(from, from + size), showLine, bar };
+}
+
 /**
  * A detail as an editable table: one row per line, one column per visible param of the line
  * form. When the line form has details of its own, each row opens to show its lines in
@@ -182,6 +234,9 @@ export function DetailLines({
   const total = lines.reduce((sum, l) => sum + (lineAmount(detail, l) ?? 0), 0);
   const name = detail.label_name || title(def.meta);
   const listError = errors[`${prefix}${detail.field_path}`]?.[0];
+  const errorsAt = `${prefix}${detail.field_path}.`;
+  const badLines = Object.keys(errors).flatMap((k) => (k.startsWith(errorsAt) ? [parseInt(k.slice(errorsAt.length), 10)] : [])).filter((i) => i < lines.length);
+  const { from, shown, showLine, bar } = useLinePages(lines, def.meta.id, badLines.length ? Math.min(...badLines) : -1);
   const [open, setOpen] = useState<Set<string>>(() => new Set());
   const viewRef = useViewWidth();
   // Column widths this person dragged on these lines (by line form), in this browser; they win over the builder's.
@@ -222,6 +277,7 @@ export function DetailLines({
     const kept = lines.map((l) => (next < values.length && (l[f.field_path] ?? '') === '' ? ({ ...l, ...values[next++] } as Line) : l));
     const added = values.slice(next).map((v) => ({ ...blankLine(node), ...v }) as Line);
     onChange([...kept, ...added]);
+    if (added.length) showLine(kept.length);
   };
 
   // Line fields their own lines add up into: total_field -> the sub-detail.
@@ -268,7 +324,11 @@ export function DetailLines({
             </Button>
           )}
           {lookups.length > 0 && <FillButton params={lookups} onFill={fillFrom} />}
-          <Button size="sm" color="link-color" iconLeading={Plus} onPress={() => onChange([...lines, blankLine(node)])}>
+          <Button size="sm" color="link-color" iconLeading={Plus} onPress={() => {
+              onChange([...lines, blankLine(node)]);
+              showLine(lines.length);
+            }}
+          >
             {t('Add line')}
           </Button>
         </div>
@@ -279,7 +339,7 @@ export function DetailLines({
         <div className="rounded-xl bg-primary ring-1 ring-secondary">
           <GridWidgetRows
             view={widgetView}
-            rows={lines as unknown as DataRow[]}
+            rows={shown as unknown as DataRow[]}
             params={def.params}
             rowKey="_key"
             selected={picked}
@@ -293,17 +353,17 @@ export function DetailLines({
             isPicked={(row) => ticked.has(String(row._key))}
             onOpen={(row) => setEditing(String(row._key))}
             // The fields are typed in on the card itself; Edit opens the same card larger.
-            inputsFor={(_row, i) => lineInputs(widgetView, def.params, lines[i], (values) => update(i, values))}
-            corners={(row, i) => ({
-              left: <Checkbox aria-label={t('Tick line {line}', { line: i + 1 })} isSelected={ticked.has(String(row._key))} onChange={(on) => tick(String(row._key), on)} />,
+            inputsFor={(_row, n) => lineInputs(widgetView, def.params, shown[n], (values) => update(from + n, values))}
+            corners={(row, n) => ({
+              left: <Checkbox aria-label={t('Tick line {line}', { line: from + n + 1 })} isSelected={ticked.has(String(row._key))} onChange={(on) => tick(String(row._key), on)} />,
               right: (
                 <>
                   <IconAction
                     icon={Edit01}
-                    label={t('Edit line {line}', { line: i + 1 })}
+                    label={t('Edit line {line}', { line: from + n + 1 })}
                     onPress={() => setEditing(String(row._key))}
                   />
-                  <IconAction icon={Trash01} danger label={t('Remove line {line}', { line: i + 1 })} onPress={() => onChange(lines.filter((_, j) => j !== i))} />
+                  <IconAction icon={Trash01} danger label={t('Remove line {line}', { line: from + n + 1 })} onPress={() => onChange(lines.filter((_, j) => j !== from + n))} />
                 </>
               ),
             })}
@@ -322,9 +382,10 @@ export function DetailLines({
                   {lines.length > 0 && (
                     <Checkbox
                       aria-label={t('Tick all lines')}
-                      isSelected={tickedAt.length === lines.length}
-                      isIndeterminate={tickedAt.length > 0 && tickedAt.length < lines.length}
-                      onChange={(on) => setTicked(on ? new Set(lines.map((l) => l._key)) : new Set())}
+                      // The lines on this page only: Remove shouldn't take away lines nobody sees.
+                      isSelected={shown.every((l) => ticked.has(l._key))}
+                      isIndeterminate={shown.some((l) => ticked.has(l._key)) && !shown.every((l) => ticked.has(l._key))}
+                      onChange={(on) => shown.forEach((l) => tick(l._key, on))}
                     />
                   )}
                   {rowNumbers && '#'}
@@ -357,7 +418,8 @@ export function DetailLines({
             </tr>
           </thead>
           <tbody className="divide-y divide-secondary">
-            {lines.map((line, i) => {
+            {shown.map((line, n) => {
+              const i = from + n;
               const at = `${prefix}${detail.field_path}.${i}.`;
               const sub = line[SUBLINES] ?? {};
               const count = children.reduce((n, c) => n + (isOneToOne(c.detail) ? 0 : (sub[c.detail.field_path]?.length ?? 0)), 0);
@@ -462,6 +524,7 @@ export function DetailLines({
         </table>
       </div>
       )}
+      {bar}
       {listError && <p className="mt-1.5 text-sm text-error-primary">{listError}</p>}
       {widgetView && editing && lines.some((l) => l._key === editing) && (
         <LineCardModal
@@ -491,6 +554,7 @@ function ViewOnlyLines({ node, lines }: { node: DetailNode; lines: Line[] }) {
   const { detail, def } = node;
   const columns = lineFields(def.params).filter((p) => p.field_path !== detail.json_config?.foreign_key);
   const name = detail.label_name || title(def.meta);
+  const { shown, bar } = useLinePages(lines, def.meta.id);
 
   return (
     <section aria-label={name} className={FORM_ROW}>
@@ -511,7 +575,7 @@ function ViewOnlyLines({ node, lines }: { node: DetailNode; lines: Line[] }) {
             </tr>
           </thead>
           <tbody className="divide-y divide-secondary">
-            {lines.map((l) => (
+            {shown.map((l) => (
               <tr key={l._key}>
                 {columns.map((c) => (
                   <td key={c.field_path} className={cx('px-3 py-2 text-secondary', numeric(c) && 'text-right tabular-nums')}>
@@ -530,6 +594,7 @@ function ViewOnlyLines({ node, lines }: { node: DetailNode; lines: Line[] }) {
           </tbody>
         </table>
       </div>
+      {bar}
     </section>
   );
 }

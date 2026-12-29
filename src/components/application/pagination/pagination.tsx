@@ -304,7 +304,11 @@ const PageJump = ({ page, total, onPageChange }: { page: number; total: number; 
                 inputMode="numeric"
                 onChange={(event) => setDraft(event.target.value.replace(/[^0-9]/g, ""))}
                 onKeyDown={(event) => {
-                    if (event.key === "Enter") go();
+                    if (event.key === "Enter") {
+                        // Under a form's lines, Enter would save the form.
+                        event.preventDefault();
+                        go();
+                    }
                     if (event.key === "Escape") setDraft(String(page));
                 }}
                 onBlur={go}
