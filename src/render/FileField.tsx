@@ -4,6 +4,7 @@ import { ApiError } from '../lib/api';
 import { contentApi, fileSize, type FileInfo } from '../lib/contentApi';
 import { viewFiles } from './FileViewer';
 import type { MetaParam } from '../lib/metaApi';
+import { HelpTip } from '../components/HelpTip';
 import { cx } from '@/utils/cx';
 import { t } from '@/i18n';
 
@@ -101,6 +102,7 @@ export function FileField({ param: f, value, error, required, onChange }: { para
       <span id={`${id}-label`} className="block text-sm font-medium text-secondary">
         {label}
         {required && <span className="text-brand-tertiary"> *</span>}
+        <HelpTip text={f.description} />
       </span>
 
       {files.length > 0 && (

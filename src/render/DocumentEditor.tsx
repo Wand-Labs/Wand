@@ -7,6 +7,7 @@ import { documentApi, PAPER, type Band, type DocElement, type FilledDocument, ty
 import type { MetaParam } from '../lib/metaApi';
 import { Modal } from '../components/Modal';
 import { Alert } from '../components/ui';
+import { HelpTip } from '../components/HelpTip';
 import { Button } from '@/components/base/buttons/button';
 import { cx } from '@/utils/cx';
 import { optionsOf } from './definitions';
@@ -33,7 +34,10 @@ export function DocumentCard({ param, value, onOpen }: { param: MetaParam; value
         <File06 className="size-5 text-fg-quaternary" aria-hidden />
       </span>
       <div className="min-w-0 flex-1">
-        <p className="text-sm font-medium text-primary">{param.label_name || param.param_name}</p>
+        <p className="text-sm font-medium text-primary">
+          {param.label_name || param.param_name}
+          <HelpTip text={param.description} />
+        </p>
         {file ? (
           <button type="button" className="max-w-full truncate text-left text-xs text-tertiary hover:underline" onClick={() => viewFiles([file])}>
             {t('Saved copy: {name}', { name: file.file_name })}

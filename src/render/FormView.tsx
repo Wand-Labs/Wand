@@ -10,6 +10,7 @@ import { dataApi, type DataRow } from '../lib/dataApi';
 import type { ProcessRun } from '../lib/processFlowApi';
 import { isLayout, type MetaParam } from '../lib/metaApi';
 import { Alert } from '../components/ui';
+import { HelpTip } from '../components/HelpTip';
 import { Button } from '@/components/base/buttons/button';
 import { ComboField } from '../components/ComboField';
 import { DatePicker } from '../components/DatePicker';
@@ -148,7 +149,7 @@ export function FormView({
   const [editing, setEditing] = useState<MetaParam | null>(null);
   const { def: editingDef } = useMetaDef(editing?.ref_meta_id ?? null);
   const [showHistory, setShowHistory] = useState(false);
-  const fields = useMemo(() => (def ? visibleParams(def.params, { buttons: true, primary: true }).filter((p) => !(fixed && p.field_path in fixed)) : []), [def, fixed]);
+  const fields = useMemo(() => (def ? visibleParams(def.params, { buttons: true, primary: true }).filter((p) => !p.is_managed && !(fixed && p.field_path in fixed)) : []), [def, fixed]);
   // The details, each with its line form and the details of its lines.
   const { tree, error: lineDefError } = useDetailTree(def);
   const details = useMemo(() => (tree ?? []).map((n) => n.detail), [tree]);
@@ -597,12 +598,14 @@ export function FormView({
             <Button size="sm" color="secondary" isDisabled={saving || readOnly} onPress={() => runEvent(f.field_path, '', latest.current, 'click')}>
               {f.label_name || f.param_name}
             </Button>
+            <HelpTip text={f.description} className="mb-2.5" />
           </div>
         ) : f.data_type === 'document' ? (
           <DocumentCard param={f} value={values[f.field_path]} onOpen={() => setEditing(f)} />
         ) : auto && !auto.editable ? (
           <Input
             label={f.label_name || f.param_name}
+            labelTooltip={f.description ?? undefined}
             value={recordId ? String(values[f.field_path] ?? '') : (next ?? '…')}
             isReadOnly
             isInvalid={!!fe(f.field_path)}
@@ -614,6 +617,7 @@ export function FormView({
           // A calculated field: worked out as the form changes, and again by the server on save.
           <Input
             label={f.label_name || f.param_name}
+            labelTooltip={f.description ?? undefined}
             value={calculatedText(f, values[f.field_path])}
             isReadOnly
             isInvalid={!!(formulaErrors[f.field_path] || fe(f.field_path))}
@@ -624,6 +628,7 @@ export function FormView({
         ) : totals.has(f.field_path) ? (
           <Input
             label={f.label_name || f.param_name}
+            labelTooltip={f.description ?? undefined}
             value={formatNumber(totals.get(f.field_path))}
             isReadOnly
             hint={t('Worked out from the lines below.')}
@@ -634,6 +639,7 @@ export function FormView({
           // A number a script works out, shown like a total.
           <Input
             label={f.label_name || f.param_name}
+            labelTooltip={f.description ?? undefined}
             value={values[f.field_path] === '' ? '' : formatNumber(Number(values[f.field_path]))}
             isReadOnly
             isInvalid={!!fe(f.field_path)}
@@ -721,7 +727,12 @@ export function FormView({
       default:
         return (
           <section key={item.param.id} aria-label={name}>
-            {item.param.label_name && <h3 className="mb-4 border-b border-secondary pb-2 text-md font-semibold text-primary">{item.param.label_name}</h3>}
+            {item.param.label_name && (
+              <h3 className="mb-4 border-b border-secondary pb-2 text-md font-semibold text-primary">
+                {item.param.label_name}
+                <HelpTip text={item.param.description} />
+              </h3>
+            )}
             {renderItems(inside, narrow)}
           </section>
         );
@@ -932,6 +943,8 @@ interface FormGroup {
   /** '' for the fields in no group. */
   key: string;
   name: string;
+  /** The section's own, shown at the top of its tab (its title is the tab itself). */
+  description?: string | null;
   items: LayItem[];
   /** Every field and detail in it, however deep. */
   fields: MetaParam[];
@@ -945,13 +958,13 @@ const groupOf = (p: MetaParam) => (typeof p.json_config?.group === 'string' ? p.
  * fields among them by their json_config.group; those without a group come first.
  */
 function formGroups(items: LayItem[]): FormGroup[] {
-  const byKey = new Map<string, { name: string; items: LayItem[] }>();
+  const byKey = new Map<string, { name: string; description?: string | null; items: LayItem[] }>();
   if (items.some((i) => !i.items && groupOf(i.param) === '')) byKey.set('', { name: '', items: [] });
   for (const item of items) {
     if (item.items) {
       // A section's title is its tab's: only what is inside shows under it.
       const section = !['tabs', 'sidebar', 'columns'].includes(item.param.render_type ?? '');
-      byKey.set(`#${item.param.id}`, { name: nameOf(item.param), items: section ? item.items : [item] });
+      byKey.set(`#${item.param.id}`, { name: nameOf(item.param), description: item.param.description, items: section ? item.items : [item] });
       continue;
     }
     const name = groupOf(item.param);
@@ -989,6 +1002,7 @@ function FormTabs({ side, label, panes, active, onPick, errors, children }: { si
       {panes.map((g, i) => (
         <TabPanel key={g.key} id={String(i)} className={side ? 'min-w-0 flex-1' : undefined}>
           {side && <h3 className="mb-4 border-b border-secondary pb-2 text-md font-semibold text-primary">{g.name || t('General')}</h3>}
+          {g.description && <p className="mb-4 text-sm text-tertiary">{g.description}</p>}
           {children(g)}
         </TabPanel>
       ))}
@@ -1074,11 +1088,12 @@ function Field({
 }) {
   const label = f.label_name || f.param_name;
   const options = optionsOf(f);
-  const common = { label, isRequired: f.is_required && !optional, isInvalid: !!error, hint: error ?? hint ?? (typeof f.json_config?.help === 'string' ? t(f.json_config.help) : undefined) };
+  const tip = f.description || undefined;
+  const common = { label, labelTooltip: tip, isRequired: f.is_required && !optional, isInvalid: !!error, hint: error ?? hint ?? (typeof f.json_config?.help === 'string' ? t(f.json_config.help) : undefined) };
   const locked = isDisabled ? { isDisabled: true } : {};
 
   if (f.data_type === 'boolean') {
-    return <Toggle label={label} hint={error} isSelected={value === true} onChange={onChange} />;
+    return <Toggle label={label} tooltip={tip} hint={error} isSelected={value === true} onChange={onChange} />;
   }
 
   if (isFileParam(f)) {
@@ -1106,11 +1121,12 @@ function Field({
   }
 
   if (f.data_type === 'map') {
-    return <MapField label={label} value={String(value)} error={error} isRequired={common.isRequired} isDisabled={isDisabled} popup={f.json_config?.map_popup === true} onChange={onChange} />;
+    return <MapField label={label} labelTooltip={tip} value={String(value)} error={error} isRequired={common.isRequired} isDisabled={isDisabled} popup={f.json_config?.map_popup === true} onChange={onChange} />;
   }
 
   if (f.render_type !== 'secret' && (f.render_type === 'textarea' || f.data_type === 'text')) {
-    return <TextArea {...common} rows={3} value={String(value)} {...typing} />;
+    const { labelTooltip, ...text } = common;
+    return <TextArea {...text} tooltip={labelTooltip} rows={3} value={String(value)} {...typing} />;
   }
 
   // Kept encrypted and never sent back (backend: SecretFields): a filled one comes as dots, and typing over them changes it.

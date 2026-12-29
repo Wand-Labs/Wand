@@ -3735,5 +3735,6 @@
   "Drop sections or fields here": "Хэсэг эсвэл талбараа энд тавина уу",
   "{name} (holds fields)": "{name} (талбар багтаана)",
   "What is inside it stays on the form, one level up.": "Доторх зүйлс нь маягт дээр нэг түвшин дээшилж үлдэнэ.",
-  "Section: a titled part. Tabs and sidebar: each section inside is one tab. Columns: each thing inside is one column. Any of them goes inside any other.": "Хэсэг: гарчигтай хэсэг. Таб ба хажуугийн цэс: доторх хэсэг бүр нэг таб болно. Багана: доторх зүйл бүр нэг багана болно. Аль нь ч нөгөөгийнхөө дотор орж болно."
+  "Section: a titled part. Tabs and sidebar: each section inside is one tab. Columns: each thing inside is one column. Any of them goes inside any other.": "Хэсэг: гарчигтай хэсэг. Таб ба хажуугийн цэс: доторх хэсэг бүр нэг таб болно. Багана: доторх зүйл бүр нэг багана болно. Аль нь ч нөгөөгийнхөө дотор орж болно.",
+  "Forms show it on hover, on a help icon by the label.": "Маягт дээр нэрний хажуугийн тусламжийн тэмдэг дээр хулгана очиход харагдана."
 }

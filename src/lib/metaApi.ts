@@ -150,6 +150,10 @@ export interface MetaParam {
   param_name: string;
   column_path: string | null;
   label_name: string | null;
+  /** What the field is for: a tooltip on its label in forms. */
+  description?: string | null;
+  /** A model's own column (who made a record, its company…): the server fills it in, so forms leave it out. */
+  is_managed?: boolean;
   data_type: string;
   data_mask: string | null;
   render_type: string | null;

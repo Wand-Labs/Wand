@@ -181,6 +181,7 @@ interface ParamForm {
   expression_string: string;
   /** How a consolidate merges this field (GroupType); empty: first. */
   group_type: string;
+  description: string;
   /** json_config as text; it must be valid JSON. */
   json_config: string;
 }
@@ -250,6 +251,7 @@ function emptyParam(order: number, parentId: number | null): ParamForm {
     max_value: '',
     column_width: '',
     expression_string: '',
+    description: '',
     group_type: '',
     json_config: '',
   };
@@ -281,6 +283,7 @@ function toParamForm(p: MetaParam): ParamForm {
     max_value: p.max_value ?? '',
     column_width: p.column_width ?? '',
     expression_string: p.expression_string ?? '',
+    description: p.description ?? '',
     group_type: p.group_type ?? '',
     json_config: p.json_config ? JSON.stringify(p.json_config, null, 2) : '',
   };
@@ -312,6 +315,7 @@ function toParamInput(f: ParamForm): MetaParamInput {
     max_value: f.max_value.trim() || null,
     column_width: f.column_width.trim() || null,
     expression_string: f.expression_string.trim() || null,
+    description: f.description.trim() || null,
     group_type: (f.group_type || null) as MetaParam['group_type'],
     json_config: f.json_config.trim() ? (JSON.parse(f.json_config) as Record<string, unknown>) : null,
   };
@@ -868,6 +872,9 @@ export function MetaParamsPanel({ meta, options }: { meta: Meta; options: MetaOp
                   />
                 )}
               </div>
+              {['form', 'model'].includes(meta.type?.code ?? '') && (
+                <TextArea label={t('Description')} tooltip={t('Forms show it on hover, on a help icon by the label.')} rows={2} value={form.description} onChange={(v) => set('description', v)} />
+              )}
             </Section>
 
             <Section title={t("Placement")}>

@@ -264,7 +264,7 @@ export function StructurePanel({
             </thead>
             <tbody className="divide-y divide-secondary">
               <tr className="text-quaternary">
-                <td className="px-3 py-2 font-mono" colSpan={5}>id, created_at, updated_at</td>
+                <td className="px-3 py-2 font-mono" colSpan={5}>id, created_at, updated_at{meta.type?.code === 'model' && ', created_by, updated_by, status_id, company_id'}</td>
                 <td className="px-3 py-2 text-xs">{t('Every table has these')}</td>
               </tr>
               {params.length === 0 && (

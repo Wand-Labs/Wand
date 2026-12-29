@@ -37,6 +37,7 @@ export function LookupField({
   isRequired,
   isInvalid,
   hint,
+  labelTooltip,
   onPickMany,
   isDisabled,
 }: {
@@ -50,6 +51,7 @@ export function LookupField({
   isRequired?: boolean;
   isInvalid?: boolean;
   hint?: string;
+  labelTooltip?: string;
   onPickMany?: (rows: DataRow[]) => void;
   /** Shows its value without letting it change: no typing, list or browsing. */
   isDisabled?: boolean;
@@ -131,6 +133,7 @@ export function LookupField({
         isRequired={isRequired}
         isInvalid={isInvalid}
         hint={hint}
+        labelTooltip={labelTooltip}
         isDisabled={isDisabled}
         addon={
           <AriaButton

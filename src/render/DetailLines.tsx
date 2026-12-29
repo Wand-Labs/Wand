@@ -29,6 +29,7 @@ import { LookupDialog, LookupField } from './LookupField';
 import { cx } from '@/utils/cx';
 import { t } from '@/i18n';
 import { EmptyArt } from '../components/EmptyArt';
+import { HelpTip } from '../components/HelpTip';
 import { FORM_ROW, lineColumnWidth } from './fieldWidth';
 import { ColumnResizer, lineWidthsKey, readColumnWidths, saveColumnWidths } from './columnWidths';
 
@@ -244,7 +245,10 @@ export function DetailLines({
   return (
     <section aria-label={name} className={FORM_ROW}>
       <div className="mb-2 flex items-center justify-between gap-3">
-        <h3 className="text-sm font-semibold text-primary">{name}</h3>
+        <h3 className="text-sm font-semibold text-primary">
+          {name}
+          <HelpTip text={detail.description} />
+        </h3>
         <div className="flex items-center gap-4">
           {tickedAt.length > 0 && (
             <Button
@@ -331,6 +335,7 @@ export function DetailLines({
                 >
                   {c.label_name || c.param_name}
                   {c.is_required && !subTotals.has(c.field_path) && <span className="text-brand-tertiary"> *</span>}
+                  <HelpTip text={c.description} />
                   <ColumnResizer
                     onResize={(w) => setDragged((d) => ({ ...d, [c.field_path]: w }))}
                     onDone={(w) => saveColumnWidths(widthsKey, { ...dragged, [c.field_path]: w })}
@@ -485,7 +490,10 @@ function ViewOnlyLines({ node, lines }: { node: DetailNode; lines: Line[] }) {
 
   return (
     <section aria-label={name} className={FORM_ROW}>
-      <h3 className="mb-2 text-sm font-semibold text-primary">{name}</h3>
+      <h3 className="mb-2 text-sm font-semibold text-primary">
+          {name}
+          <HelpTip text={detail.description} />
+        </h3>
       <div className="overflow-x-auto rounded-xl bg-primary ring-1 ring-secondary">
         <table className="w-full text-sm">
           <thead className="bg-secondary text-left text-xs font-medium text-tertiary">
@@ -493,6 +501,7 @@ function ViewOnlyLines({ node, lines }: { node: DetailNode; lines: Line[] }) {
               {columns.map((c) => (
                 <th key={c.field_path} className={cx('px-3 py-2 font-medium', lineColumnWidth(c), numeric(c) && 'text-right')}>
                   {c.label_name || c.param_name}
+                  <HelpTip text={c.description} />
                 </th>
               ))}
             </tr>
@@ -536,7 +545,10 @@ function OneRecord({ node, lines, errors, prefix = '', onChange }: { node: Detai
 
   return (
     <section aria-label={name} className={cx('rounded-xl bg-secondary_alt p-4 ring-1 ring-secondary', FORM_ROW)}>
-      <h3 className="text-sm font-semibold text-primary">{name}</h3>
+      <h3 className="text-sm font-semibold text-primary">
+          {name}
+          <HelpTip text={detail.description} />
+        </h3>
       {def.meta.description && <p className="mt-0.5 text-sm text-tertiary">{def.meta.description}</p>}
       <div className="mt-3 grid gap-x-4 gap-y-3 sm:grid-cols-2">
         {fields.map((f) => (

@@ -265,6 +265,7 @@ export function ParamInspector({
     return (
       <Section title={t('Layout')}>
         <Input label={t('Label')} size="sm" value={v.label_name ?? ''} onChange={(label_name) => onChange({ label_name: label_name || null })} />
+        {mode === 'form' && <TextArea label={t('Description')} tooltip={t('Forms show it on hover, on a help icon by the label.')} rows={2} value={v.description ?? ''} onChange={(description) => onChange({ description: description || null })} />}
         <NativeSelect
           label={t('Shown as')}
           labelTooltip={t(LAYOUT_HINT)}
@@ -281,6 +282,7 @@ export function ParamInspector({
     <>
       <Section title={kind}>
         <Input label={t('Label')} size="sm" value={v.label_name ?? ''} onChange={(label_name) => onChange({ label_name: label_name || null })} />
+        {mode === 'form' && <TextArea label={t('Description')} tooltip={t('Forms show it on hover, on a help icon by the label.')} rows={2} value={v.description ?? ''} onChange={(description) => onChange({ description: description || null })} />}
         <Input
           label={field ? t('Field name') : t('Code')}
           size="sm"
