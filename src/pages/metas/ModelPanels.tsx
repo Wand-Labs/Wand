@@ -1,6 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ArrowDown, ArrowUp, Plus, Trash01, XClose } from '@untitledui/icons';
 import type { Meta, MetaOption, MetaParam } from '../../lib/metaApi';
+import { structureApi, type StructurePlan } from '../../lib/structureApi';
+import { ConfirmDialog } from '../../components/Modal';
 import { Alert, IconAction } from '../../components/ui';
 import { Button } from '@/components/base/buttons/button';
 import { Input } from '@/components/base/input/input';
@@ -328,5 +330,58 @@ export function ModelReportPanel({ meta }: { meta: Meta }) {
       </Panel>
       {on && <DocumentDesigner meta={meta} />}
     </div>
+  );
+}
+
+/** Whether each company sees only its own records of a model (backend: ModelColumns::forCompany). Saved as it is switched. */
+export function CompanyFilterPanel({ meta }: { meta: Meta }) {
+  const [now, setNow] = useState<Pick<StructurePlan, 'by_company' | 'can_share'> | null>(null);
+  const [asking, setAsking] = useState(false);
+  const { busy, error, run } = useSaving();
+  useEffect(() => {
+    let live = true;
+    structureApi.plan(meta.id).then((p) => live && setNow(p), () => undefined);
+    return () => {
+      live = false;
+    };
+  }, [meta.id]);
+  if (!now) return null;
+
+  const save = (on: boolean) =>
+    run(async () => {
+      setNow(await structureApi.byCompany(meta.id, on));
+    }).finally(() => setAsking(false));
+  const hint =
+    now.by_company === null
+      ? t('Its table doesn’t keep each record’s company yet. Apply it under Table first.')
+      : now.by_company && !now.can_share
+        ? t('Every list, lookup, chart and form of this model shows only the records of the person’s own company. Only the owner of the platform can switch it off.')
+        : t('Every list, lookup, chart and form of this model shows only the records of the person’s own company.');
+
+  return (
+    <Panel title={t('Company')} description={t('Which records each company sees.')}>
+      {error && (
+        <div className="mb-4">
+          <Alert>{error}</Alert>
+        </div>
+      )}
+      <Toggle
+        label={t('Filter by company')}
+        hint={hint}
+        isSelected={!!now.by_company}
+        isDisabled={busy || now.by_company === null || (now.by_company && !now.can_share)}
+        onChange={(on) => (on ? void save(true) : setAsking(true))}
+      />
+      {asking && (
+        <ConfirmDialog
+          title={t('Show every company all records?')}
+          message={t('People of every company who can open this model will see and, where allowed, change each other’s records. Each record keeps its company, so you can switch the filter on again.')}
+          confirmLabel={t('Show all records')}
+          busy={busy}
+          onConfirm={() => void save(false)}
+          onCancel={() => setAsking(false)}
+        />
+      )}
+    </Panel>
   );
 }

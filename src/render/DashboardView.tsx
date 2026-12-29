@@ -174,7 +174,8 @@ export function DateRangePresets({ value, onChange }: { value: Preset; onChange:
 /**
  * One chart in a card: its title, the chart, and a switch to see the numbers as a table.
  * preview draws an unsaved config instead (the builder); actions go in the card's corner.
- * records: a model's or datagrid's own chart (json_config.view_chart), of the records these leave.
+ * records: a model's or datagrid's own chart (json_config.view_chart, or preview when the person
+ * changed it), of the records these leave.
  */
 export function ChartCard({
   metaId,
@@ -214,6 +215,8 @@ export function ChartCard({
   const previewKey = preview ? JSON.stringify(preview) : '';
   const filtersKey = JSON.stringify(filterValues);
   const sharedKey = shared ? JSON.stringify(shared) : '';
+  // With records, preview is a person's own chart, which works as a saved one.
+  const building = !!preview && !records;
   const recordsKey = records ? JSON.stringify(records) : '';
   // A model or datagrid keeps its chart's settings apart from its grid's.
   const config = (def?.meta.type?.code === 'chart' ? def.meta.json_config : def?.meta.json_config?.view_chart) as ChartConfig | null | undefined;
@@ -221,7 +224,7 @@ export function ChartCard({
   useEffect(() => {
     let live = true;
     setError(null);
-    const load = preview ? chartApi.preview(metaId, preview, range) : records ? chartApi.ofModel(metaId, records, filterValues) : chartApi.data(metaId, range, filterValues, shared);
+    const load = records ? chartApi.ofModel(metaId, records, filterValues, preview) : preview ? chartApi.preview(metaId, preview, range) : chartApi.data(metaId, range, filterValues, shared);
     load.then(
       (d) => {
         if (!live) return;
@@ -240,7 +243,7 @@ export function ChartCard({
 
   // A saved chart with a drilldown opens what a mark stands for (previews never drill).
   const drill = useDrilldown();
-  const target = drill && !preview ? drilldownOf(config as Record<string, unknown> | null | undefined) : null;
+  const target = drill && !building ? drilldownOf((preview ?? config) as Record<string, unknown> | null | undefined) : null;
   const onSelect =
     drill && target && data
       ? (row: ChartRow | null) => {
@@ -255,7 +258,7 @@ export function ChartCard({
   const kpiLook = kind === 'kpi';
   const canTable = data && !kpi && data.type !== 'table';
   // Filters a viewer can set (empty / not empty have no value); previews show the builder's own.
-  const editable = preview ? [] : (data?.filters ?? []).filter((f) => f.op !== 'empty' && f.op !== 'not_empty');
+  const editable = building ? [] : (data?.filters ?? []).filter((f) => f.op !== 'empty' && f.op !== 'not_empty');
   const changed = Object.keys(filterValues).length > 0;
 
   return (

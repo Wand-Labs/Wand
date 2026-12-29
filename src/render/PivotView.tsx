@@ -98,6 +98,8 @@ export function PivotView({
   reload,
   label,
   className,
+  start,
+  onLayout,
 }: {
   metaId: number;
   columns: MetaParam[];
@@ -108,15 +110,24 @@ export function PivotView({
   label: string;
   /** On the scrolling table. */
   className?: string;
+  /** The layout of the person's view it opens in, instead of what this browser kept; that stays as it was. */
+  start?: Layout | null;
+  /** Hears the layout on screen. */
+  onLayout?: (layout: Layout) => void;
 }) {
   const params = useMemo(() => pivotParams(columns), [columns]);
+  const [inView] = useState(!!start);
   const [view, setView] = useState<Shown & { kept: boolean }>(() => {
+    const own = fit(start ?? null, params);
+    if (own) return { layout: own, version: null, changed: true, kept: true };
     const kept = readKept(metaId, params);
     return { ...(kept ?? { layout: firstLayout(params), version: null, changed: false }), kept: !!kept };
   });
   const { layout } = view;
+  useEffect(() => onLayout?.(layout), [layout]);
   const keep = (next: Shown) => {
     setView({ ...next, kept: true });
+    if (inView) return;
     try {
       localStorage.setItem(layoutKey(metaId), JSON.stringify({ ...next.layout, version: next.version, changed: next.changed }));
     } catch {
@@ -243,7 +254,7 @@ export function PivotView({
             )}
           </div>
         </div>
-        {versions && !versionsError && (
+        {versions && !versionsError && !inView && (
           <PivotVersions
             metaId={metaId}
             versions={versions}

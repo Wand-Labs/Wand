@@ -1,16 +1,13 @@
-import { useRef, useState, type FormEvent } from 'react';
+import { useRef, useState } from 'react';
 import { Copy01, DotsHorizontal, Edit01, Trash01 } from '@untitledui/icons';
 import { ComboField } from '../components/ComboField';
 import { ContextMenu, type MenuPoint } from '../components/ContextMenu';
-import { ConfirmDialog, Modal } from '../components/Modal';
-import { Alert } from '../components/ui';
-import { ApiError } from '../lib/api';
+import { ConfirmDialog } from '../components/Modal';
 import { dataApi, type PivotLayout, type PivotVersion } from '../lib/dataApi';
 import { Button } from '@/components/base/buttons/button';
-import { Input } from '@/components/base/input/input';
-import { Toggle } from '@/components/base/toggle/toggle';
 import { SaveButton } from '@/components/SaveButton';
 import { t } from '@/i18n';
+import { KeepDialog } from './KeepDialog';
 
 /** The versions of a pivot (backend: MetaPivot): picking one, saving the layout as one, sharing, renaming and deleting. */
 export function PivotVersions({
@@ -117,11 +114,12 @@ export function PivotVersions({
         />
       )}
       {editing && (
-        <VersionDialog
-          metaId={metaId}
-          version={editing === 'new' ? null : editing}
-          layout={layout}
+        <KeepDialog
+          title={editing === 'new' ? t('Save as a version') : t('Name and sharing')}
+          placeholder={t('e.g. Sales by month')}
+          kept={editing === 'new' ? null : editing}
           canDefault={canDefault}
+          save={(input) => (editing === 'new' ? dataApi.addPivotVersion(metaId, { ...input, layout }) : dataApi.savePivotVersion(metaId, editing.id, input))}
           onClose={() => setEditing(null)}
           onSaved={(saved) => {
             setEditing(null);
@@ -149,60 +147,5 @@ export function PivotVersions({
         />
       )}
     </div>
-  );
-}
-
-function VersionDialog({
-  metaId,
-  version,
-  layout,
-  canDefault,
-  onClose,
-  onSaved,
-}: {
-  metaId: number;
-  /** null: the layout is saved as a new one. */
-  version: PivotVersion | null;
-  layout: PivotLayout;
-  canDefault: boolean;
-  onClose: () => void;
-  onSaved: (version: PivotVersion) => void;
-}) {
-  const [name, setName] = useState(version?.name ?? '');
-  const [shared, setShared] = useState(version?.is_shared ?? false);
-  const [first, setFirst] = useState(version?.is_default ?? false);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<ApiError | null>(null);
-
-  async function onSubmit(e: FormEvent) {
-    e.preventDefault();
-    setBusy(true);
-    setError(null);
-    const input = { name: name.trim(), is_shared: shared, ...(canDefault && { is_default: shared && first }) };
-    try {
-      onSaved(version ? await dataApi.savePivotVersion(metaId, version.id, input) : await dataApi.addPivotVersion(metaId, { ...input, layout }));
-    } catch (err) {
-      setError(err instanceof ApiError ? err : null);
-      setBusy(false);
-    }
-  }
-
-  return (
-    <Modal title={version ? t('Name and sharing') : t('Save as a version')} onClose={onClose} size="sm">
-      <form onSubmit={onSubmit} className="space-y-5">
-        {error && !error.errors?.name && <Alert>{error.message}</Alert>}
-        <Input label={t('Name')} isRequired autoFocus maxLength={100} value={name} onChange={setName} placeholder={t('e.g. Sales by month')} isInvalid={!!error?.errors?.name} hint={error?.errors?.name?.[0]} />
-        <Toggle label={t('Share with everyone')} hint={t('Everyone who can open these records can use it. Only you and designers can change it.')} isSelected={shared} onChange={setShared} />
-        {canDefault && <Toggle label={t('Open with this version')} hint={t('For people who haven’t picked a layout of their own yet. It must be shared.')} isSelected={shared && first} isDisabled={!shared} onChange={setFirst} />}
-        <div className="flex justify-end gap-3">
-          <Button color="secondary" onPress={onClose}>
-            {t('Cancel')}
-          </Button>
-          <SaveButton type="submit" isLoading={busy} isDisabled={!name.trim()}>
-            {t('Save')}
-          </SaveButton>
-        </div>
-      </form>
-    </Modal>
   );
 }

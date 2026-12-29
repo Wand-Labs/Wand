@@ -106,10 +106,12 @@ const range = (r: DateRange, filters: Record<string, string> = {}, dashboard?: D
 /** Chart metas: their numbers, and for the builder previews and columns (backend: ChartController). */
 export const chartApi = {
   data: (metaId: number, r: DateRange = {}, filters: Record<string, string> = {}, dashboard?: DashboardFilters) => api<ChartData>(`/metas/${metaId}/chart${range(r, filters, dashboard)}`),
-  /** A model's own chart, of the records its grid's search and filters leave. */
-  ofModel: (metaId: number, records: ChartRecords, filters: Record<string, string> = {}) =>
+  /** A model's or datagrid's own chart, of the records its grid's search and filters leave; own: as this person set it up instead. */
+  ofModel: (metaId: number, records: ChartRecords, filters: Record<string, string> = {}, own?: ChartConfig) => {
     // An emptied filter is sent too: it drops the chart's default.
-    api<ChartData>(`/metas/${metaId}/chart${[queryString({ ...records }).slice(1), ...Object.entries(filters).map(([c, v]) => `chart[${encodeURIComponent(c)}]=${encodeURIComponent(v)}`)].filter(Boolean).reduce((q, part) => `${q}${q ? '&' : '?'}${part}`, '')}`),
+    const query = [queryString({ ...records }).slice(1), ...Object.entries(filters).map(([c, v]) => `chart[${encodeURIComponent(c)}]=${encodeURIComponent(v)}`)].filter(Boolean).reduce((q, part) => `${q}${q ? '&' : '?'}${part}`, '');
+    return own ? api<ChartData>(`/metas/${metaId}/chart/preview${query}`, { method: 'POST', body: JSON.stringify({ config: own }), notify: false }) : api<ChartData>(`/metas/${metaId}/chart${query}`);
+  },
   preview: (metaId: number, config: ChartConfig, r: DateRange = {}) =>
     // The preview tells what is still missing itself.
     api<ChartData>(`/metas/${metaId}/chart/preview`, { method: 'POST', body: JSON.stringify({ config, ...r }), notify: false }),

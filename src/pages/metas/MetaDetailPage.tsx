@@ -49,7 +49,7 @@ import { TranslationsPanel } from './TranslationsPanel';
 import { MetaPermissionsPanel, StatusPermissionsPanel } from './PermissionsPanel';
 import { WidgetDesigner } from './WidgetDesigner';
 import { WorkflowDesigner } from './WorkflowDesigner';
-import { ModelReportPanel, ModelTabsPanel, ModelViewsPanel } from './ModelPanels';
+import { CompanyFilterPanel, ModelReportPanel, ModelTabsPanel, ModelViewsPanel } from './ModelPanels';
 import { ModelWorkflowPanel } from './ModelWorkflowPanel';
 import { useAuth } from '../../auth/AuthContext';
 import { t } from '@/i18n';
@@ -398,7 +398,14 @@ function sectionsFor(
   if (code === 'datagrid' || code === 'model') {
     add('buttons', 'Buttons', <MetaActionsPanel meta={meta} options={options} />);
     add('drilldown', 'Drilldown', <GridDrilldownPanel meta={meta} options={options} />);
-    add('filters', 'Filters', <GridFilterLayoutPanel meta={meta} />);
+    add(
+      'filters',
+      'Filters',
+      <div className="space-y-6">
+        <GridFilterLayoutPanel meta={meta} />
+        {isAdmin && code === 'model' && <CompanyFilterPanel meta={meta} />}
+      </div>,
+    );
     add('layout', 'Layout', <GridColumnsPanel meta={meta} />);
     add('styles', 'Styles', <GridStylesPanel meta={meta} />);
     if (code === 'datagrid') add('views', 'Views', <ModelViewsPanel meta={meta} options={options} />);

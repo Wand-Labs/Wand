@@ -17,6 +17,10 @@ export interface StructurePlan {
   changes: StructureChange[];
   /** Reasons applying would stop; nothing is applied while there are any. */
   problems: string[];
+  /** Each company sees only its own records; null: the table doesn't keep a record's company. */
+  by_company: boolean | null;
+  /** This person may let companies see each other's records. */
+  can_share: boolean;
 }
 
 export interface StructureApplied {
@@ -27,6 +31,8 @@ export interface StructureApplied {
 }
 
 export const structureApi = {
+  byCompany: (metaId: number, by_company: boolean) =>
+    api<Pick<StructurePlan, 'by_company' | 'can_share'>>(`/metas/${metaId}/structure/company`, { method: 'PUT', body: JSON.stringify({ by_company }) }),
   plan: (metaId: number) => api<StructurePlan>(`/metas/${metaId}/structure`),
   apply: (metaId: number, makeScreens: boolean) =>
     api<StructureApplied>(`/metas/${metaId}/structure/apply`, { method: 'POST', body: JSON.stringify({ make_screens: makeScreens }) }),

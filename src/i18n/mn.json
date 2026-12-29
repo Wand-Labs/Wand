@@ -3789,5 +3789,21 @@
   "Set the chart's table, SQL, or the query or model it reads in Data source.": "Өгөгдлийн эх үүсвэрт диаграмын хүснэгт, SQL, эсвэл унших query, моделийг тохируулна уу.",
   "Pick what to count and how to group it.": "Юуг тоолох, хэрхэн бүлэглэхийг сонгоно уу.",
   "The query (made in the query builder) or model the chart reads. Its table or SQL, when set, come first.": "Диаграмын унших query (query builder дээр хийсэн) эсвэл модель. Хүснэгт эсвэл SQL байвал түүнийг түрүүлж уншина.",
-  "Query or model": "Query эсвэл модель"
+  "Query or model": "Query эсвэл модель",
+  "My views": "Миний харагдацууд",
+  "Changed since it was saved": "Хадгалснаас хойш өөрчлөгдсөн",
+  "Save changes to {name}": "{name}-д өөрчлөлтийг хадгалах",
+  "Add a view…": "Харагдац нэмэх…",
+  "Add a view": "Харагдац нэмэх",
+  "Back to the usual view": "Ердийн харагдац руу буцах",
+  "e.g. My open orders": "ж: Миний нээлттэй захиалгууд",
+  "Delete this view?": "Энэ харагдацыг устгах уу?",
+  "Which records each company sees.": "Компани бүр аль бичлэгийг харах вэ.",
+  "Filter by company": "Компаниар шүүх",
+  "Its table doesn’t keep each record’s company yet. Apply it under Table first.": "Хүснэгт нь бичлэг бүрийн компанийг хараахан хадгалдаггүй. Эхлээд Хүснэгт хэсэгт хэрэгжүүлнэ үү.",
+  "Every list, lookup, chart and form of this model shows only the records of the person’s own company. Only the owner of the platform can switch it off.": "Энэ моделийн бүх жагсаалт, сонголт, диаграм, форм зөвхөн тухайн хүний компанийн бичлэгийг харуулна. Зөвхөн платформын эзэн унтрааж чадна.",
+  "Every list, lookup, chart and form of this model shows only the records of the person’s own company.": "Энэ моделийн бүх жагсаалт, сонголт, диаграм, форм зөвхөн тухайн хүний компанийн бичлэгийг харуулна.",
+  "Show every company all records?": "Бүх компанид бүх бичлэгийг харуулах уу?",
+  "People of every company who can open this model will see and, where allowed, change each other’s records. Each record keeps its company, so you can switch the filter on again.": "Энэ моделийг нээж чадах бүх компанийн хүмүүс бие биеийнхээ бичлэгийг харж, эрхтэй бол өөрчилнө. Бичлэг бүр компаниа хадгалдаг тул шүүлтийг дахин асааж болно.",
+  "Show all records": "Бүх бичлэгийг харуулах"
 }
