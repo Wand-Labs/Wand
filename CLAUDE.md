@@ -410,3 +410,11 @@ Before finalizing:
 # Core Principle
 
 Understand the existing application first. Reuse what already works. Make the smallest maintainable change. Verify that it works without breaking existing functionality.
+
+---
+
+## === cloud sessions ===
+
+- In a Claude Code cloud session, `.claude/cloud-setup.sh` installs the packages. It runs by itself when this is the session's only repository. With several repositories it doesn't: run `bash .claude/cloud-setup.sh` once first.
+- There are no automated tests here. Check every change with `npm run build`, which also checks the types.
+- To see the app with data, the `Magic` backend must run on `http://localhost:8000`.
