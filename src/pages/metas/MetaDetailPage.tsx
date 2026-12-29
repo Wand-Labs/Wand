@@ -49,6 +49,7 @@ import { TranslationsPanel } from './TranslationsPanel';
 import { MetaPermissionsPanel, StatusPermissionsPanel } from './PermissionsPanel';
 import { WidgetDesigner } from './WidgetDesigner';
 import { WorkflowDesigner } from './WorkflowDesigner';
+import { ModelWorkflowPanel } from './ModelWorkflowPanel';
 import { useAuth } from '../../auth/AuthContext';
 import { t } from '@/i18n';
 
@@ -391,7 +392,8 @@ function sectionsFor(
   }
 
   // A model makes its table and is the grid, form and import over it: it has the settings of each.
-  if (isAdmin && code === 'model') add('table', 'Table', <StructurePanel key={`${meta.table_name}-${paramsVersion}`} meta={meta} />);
+  if (isAdmin && code === 'model') add('table', 'Table', <StructurePanel key={`${meta.table_name}-${meta.ref_meta_id}-${paramsVersion}`} meta={meta} />);
+  if (isAdmin && code === 'model') add('workflow', 'Workflow', <ModelWorkflowPanel meta={meta} options={options} onSaved={onSaved} />);
   if (code === 'datagrid' || code === 'model') {
     add('buttons', 'Buttons', <MetaActionsPanel meta={meta} options={options} />);
     add('drilldown', 'Drilldown', <GridDrilldownPanel meta={meta} options={options} />);

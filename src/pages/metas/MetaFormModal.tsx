@@ -148,15 +148,14 @@ export type MetaFormPart = 'type' | 'name' | 'table' | 'query' | 'service' | 'sc
 /** What "Refers to" means for the types that use it; other types have no use for it. */
 const REFERS_TO_HINTS: Record<string, string> = {
   datagrid: 'Its workflow, or another grid to reuse.',
-  model: 'Its workflow.',
   workspace: 'The form of the record this workspace is about.',
   widget: 'The page this widget is placed on.',
 };
 
 /** Whether a meta of this type has a "Refers to"; one already set keeps showing so it can be cleared. */
 export function usesRefersTo(typeCode: string | undefined, refMetaId?: number | string | null): boolean {
-  // A chart's ref_meta_id is its query meta, picked under Query.
-  return typeCode !== 'chart' && ((!!typeCode && typeCode in REFERS_TO_HINTS) || !!refMetaId);
+  // A chart's ref_meta_id is its query meta, picked under Query; a model's is its workflow (ModelWorkflowPanel).
+  return typeCode !== 'chart' && typeCode !== 'model' && ((!!typeCode && typeCode in REFERS_TO_HINTS) || !!refMetaId);
 }
 
 export function MetaFormModal({

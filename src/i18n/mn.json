@@ -3712,6 +3712,9 @@
   "The column that must equal the money received, e.g. total_amount.": "Орж ирсэн мөнгөтэй тэнцэх ёстой багана, жишээ нь total_amount.",
   "e.g. status": "жишээ нь status",
   "e.g. paid": "жишээ нь paid",
-  "Its workflow.": "Түүний ажлын урсгал.",
-  "Data kept in one meta: its params make the table, and are the columns of its grid, the fields of its form and the headings of its Excel import.": "Өгөгдлөө нэг метад хадгална: түүний параметрүүд хүснэгтийг үүсгэж, жагсаалтын багана, маягтын талбар, Excel импортын гарчиг болно."
+  "Data kept in one meta: its params make the table, and are the columns of its grid, the fields of its form and the headings of its Excel import.": "Өгөгдлөө нэг метад хадгална: түүний параметрүүд хүснэгтийг үүсгэж, жагсаалтын багана, маягтын талбар, Excel импортын гарчиг болно.",
+  "{name} workflow": "{name} ажлын урсгал",
+  "New workflow": "Шинэ ажлын урсгал",
+  "Set its statuses and moves": "Төлөв, шилжилтийг нь тохируулах",
+  "The statuses its records move through. After choosing one, use Apply to database under Table: it adds the status column.": "Бичлэгүүд нь дамжих төлөвүүд. Сонгосны дараа Хүснэгт хэсгийн «Apply to database» товчийг дарж төлвийн багана нэмнэ."
 }

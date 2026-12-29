@@ -98,7 +98,8 @@ export function StructurePanel({
 
   const byColumn = new Map(plan.changes.map((c) => [c.column, c]));
   const pending = plan.changes.filter((c) => c.kind !== 'keep');
-  const kept = plan.changes.filter((c) => c.kind === 'keep');
+  // Columns without a param: ones it was removed from, and the status column of a model's workflow.
+  const kept = plan.changes.filter((c) => !params.some((p) => p.field_path.toLowerCase() === c.column));
 
   // In a narrow side panel the explanation is a tip beside the title.
   const narrow = narrowPanel;
@@ -238,11 +239,12 @@ export function StructurePanel({
                   </div>
                 );
               })}
-            {which !== 'pending' &&
-              kept.map((c) => (
+            {kept
+              .filter((c) => which === 'all' || (which === 'pending') === (c.kind !== 'keep'))
+              .map((c) => (
                 <div key={`kept-${c.column}`} className="flex items-center gap-2 rounded-lg px-3 py-2 text-xs text-quaternary ring-1 ring-secondary">
                   <span className="font-mono">{c.column}</span>
-                  <Badge type="pill-color" color="gray" size="sm">{t(KIND.keep.label)}</Badge>
+                  <Badge type="pill-color" color={KIND[c.kind].color} size="sm">{t(KIND[c.kind].label)}</Badge>
                   <span className="truncate">{c.detail}</span>
                 </div>
               ))}
@@ -309,7 +311,7 @@ export function StructurePanel({
                   <td className="px-3 py-2 font-mono" colSpan={5}>{c.column}</td>
                   <td className="px-3 py-2">
                     <span className="flex flex-col gap-0.5">
-                      <Badge type="pill-color" color="gray" size="sm">{t(KIND.keep.label)}</Badge>
+                      <Badge type="pill-color" color={KIND[c.kind].color} size="sm">{t(KIND[c.kind].label)}</Badge>
                       <span className="text-xs">{c.detail}</span>
                     </span>
                   </td>

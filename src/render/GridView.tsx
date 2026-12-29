@@ -1119,6 +1119,7 @@ export function GridView({
   // and written onto the header cells as min-width, never as state: forgetting them when the menu
   // folds or the window resizes then costs no render of the grid.
   const held = useRef<Record<string, number>>({});
+  const heldFor = useRef("");
   const columnsNow = useRef(columns);
   columnsNow.current = columns;
   const widthOfNow = useRef(widthOf);
@@ -1150,6 +1151,14 @@ export function GridView({
   useLayoutEffect(() => {
     const head = cardRef.current?.querySelector("thead");
     if (!result || !head) return applyHeld();
+    // A column that came or went (a workflow's status loads after the rows) shares the width anew.
+    // Read off the header, which is drawn a moment after `columns` changes.
+    const keys = Array.from(head.querySelectorAll<HTMLElement>("th[data-key]"), (th) => th.dataset.key).sort().join();
+    if (keys !== heldFor.current) {
+      heldFor.current = keys;
+      held.current = {};
+      applyHeld();
+    }
     for (const c of columns) {
       if (widthOf(c)) continue;
       const th = head.querySelector<HTMLElement>(`th[data-key="${CSS.escape(c.field_path)}"]`);

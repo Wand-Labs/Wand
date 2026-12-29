@@ -14,6 +14,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { InspectorTabsSlot } from "../studio/StudioInspector";
+import { ModelWorkflowPanel } from "../metas/ModelWorkflowPanel";
 import { WFM_STATUS_DRAG, WorkflowDesigner } from "../metas/WorkflowDesigner";
 import { ChartDesigner } from "../metas/ChartDesigner";
 import { clearRenderCache } from "../../render/definitions";
@@ -4609,10 +4610,23 @@ function MetaSettings({
             "table",
             t("Table"),
             <StructurePanel
-              key={meta.table_name ?? ""}
+              key={`${meta.table_name}-${meta.ref_meta_id}`}
               meta={meta}
               onTableChanged={reload}
               onScreensMade={onMetasMade}
+            />,
+          ),
+        ]
+      : []),
+    ...(isAdmin && code === "model"
+      ? [
+          panel(
+            "workflow",
+            t("Workflow"),
+            <ModelWorkflowPanel
+              meta={meta}
+              options={options}
+              onSaved={reload}
             />,
           ),
         ]
