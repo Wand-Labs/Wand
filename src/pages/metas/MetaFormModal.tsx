@@ -148,6 +148,7 @@ export type MetaFormPart = 'type' | 'name' | 'table' | 'query' | 'service' | 'sc
 /** What "Refers to" means for the types that use it; other types have no use for it. */
 const REFERS_TO_HINTS: Record<string, string> = {
   datagrid: 'Its workflow, or another grid to reuse.',
+  model: 'Its workflow.',
   workspace: 'The form of the record this workspace is about.',
   widget: 'The page this widget is placed on.',
 };
@@ -341,7 +342,7 @@ export function MetaFormModal({
       <code className="text-xs">address.city</code>.
     </>
   );
-  const tableHint = typeCode === 'structure' ? t('Its new table: small letters, digits and _.') : isAdmin ? t('The table this screen reads and writes.') : t('The table it reads and writes.');
+  const tableHint = typeCode === 'structure' || typeCode === 'model' ? t('Its new table: small letters, digits and _.') : isAdmin ? t('The table this screen reads and writes.') : t('The table it reads and writes.');
   const tableField = row(
     t('Database table'),
     tableHint,
@@ -725,11 +726,11 @@ export function MetaFormModal({
                     (v) => set('is_public', v),
                   )}
                 {isAdmin && toggleRow(t('Open to everyone signed in'), t('Every signed-in user may view it, without a role.'), form.is_open, (v) => set('is_open', v))}
-                {(typeCode === 'form' || typeCode === 'excel_import' || typeCode === 'matrix') &&
+                {(typeCode === 'form' || typeCode === 'model' || typeCode === 'excel_import' || typeCode === 'matrix') &&
                   toggleRow(
                     t('Keep a log of changes'),
                     t('Each save’s changes show under History.', {
-                      kind: t(typeCode === 'form' ? 'form' : typeCode === 'matrix' ? 'matrix' : 'import'),
+                      kind: t(typeCode === 'form' || typeCode === 'model' ? 'form' : typeCode === 'matrix' ? 'matrix' : 'import'),
                     }),
                     form.is_log,
                     (v) => set('is_log', v),

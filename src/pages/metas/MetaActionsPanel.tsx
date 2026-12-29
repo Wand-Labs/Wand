@@ -99,9 +99,9 @@ export function MetaActionsPanel({ meta, options }: { meta: Meta; options: MetaO
   const [deleteBusy, setDeleteBusy] = useState(false);
 
   const services = useServiceOperations(form.action === 'service');
-  const forms = options.filter((o) => o.type === 'form');
-  const gets = options.filter((o) => o.type === 'get');
-  const imports = options.filter((o) => o.type === 'excel_import');
+  const forms = options.filter((o) => o.type === 'form' || o.type === 'model');
+  const gets = options.filter((o) => o.type === 'get' || o.type === 'model');
+  const imports = options.filter((o) => o.type === 'excel_import' || o.type === 'model');
   const stageQueries = options.filter((o) => o.type === 'stage_query');
 
   async function load() {
@@ -216,7 +216,7 @@ export function MetaActionsPanel({ meta, options }: { meta: Meta; options: MetaO
           <h2 id="toolbar-heading" className="text-lg font-semibold text-primary">
             {t('Toolbar')}
           </h2>
-          <p className="text-sm text-tertiary">{meta.type?.code === 'datagrid' || !meta.type ? t('Buttons on this grid. Each opens a form; a get decides the values the form opens with.') : t('Buttons in its toolbar (those needing no record) and in a record’s right-click menu. Each opens a form; a get decides the values the form opens with.')}</p>
+          <p className="text-sm text-tertiary">{['datagrid', 'model', undefined].includes(meta.type?.code) ? t('Buttons on this grid. Each opens a form; a get decides the values the form opens with.') : t('Buttons in its toolbar (those needing no record) and in a record’s right-click menu. Each opens a form; a get decides the values the form opens with.')}</p>
         </div>
         <Button size="sm" iconLeading={Plus} onPress={() => open(null)}>
           {t('Add button')}
@@ -270,7 +270,7 @@ export function MetaActionsPanel({ meta, options }: { meta: Meta; options: MetaO
         </ul>
       ) : (
         <p className="rounded-xl bg-primary px-4 py-5 text-sm text-tertiary ring-1 ring-secondary ring-inset">
-          {meta.type?.code === 'datagrid' || !meta.type ? t('No buttons yet, so this grid is read-only. Add one to open a form from it.') : t('No buttons yet.')}
+          {['datagrid', 'model', undefined].includes(meta.type?.code) ? t('No buttons yet, so this grid is read-only. Add one to open a form from it.') : t('No buttons yet.')}
         </p>
       )}
 

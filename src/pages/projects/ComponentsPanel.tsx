@@ -35,7 +35,7 @@ const STRUCTURE_KINDS = [
 ];
 
 /** Types whose params are plain columns, drawn and added as a grid's (no buttons). */
-export const COLUMN_TYPES = ["structure", "excel_import"];
+export const COLUMN_TYPES = ["structure", "model", "excel_import"];
 
 /** The studio canvas a meta's parts are drawn on: a structure's or Excel import's columns as a grid's. */
 export const canvasMode = (type: string | null | undefined): StudioMode =>
@@ -74,6 +74,7 @@ export function componentsFor(type: string | null | undefined): PaletteItem[] {
 /** Metas a menu item or tab can open (as the studio's). */
 const OPENABLE = [
   "datagrid",
+  "model",
   "form",
   "tabs",
   "page",
@@ -112,7 +113,7 @@ export function metaComponent(
       data_type: "string",
       icon_cls: target === "app" ? "file" : null,
     };
-  } else if (target === "form" && o.type === "datagrid") {
+  } else if (target === "form" && (o.type === "datagrid" || o.type === "model")) {
     values = {
       label_name: o.name,
       ref_meta_id: o.id,

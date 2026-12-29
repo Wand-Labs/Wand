@@ -3711,5 +3711,7 @@
   "The column looked for in the bank’s text, e.g. invoice_number.": "Банкны гүйлгээний утгаас хайх багана, жишээ нь invoice_number.",
   "The column that must equal the money received, e.g. total_amount.": "Орж ирсэн мөнгөтэй тэнцэх ёстой багана, жишээ нь total_amount.",
   "e.g. status": "жишээ нь status",
-  "e.g. paid": "жишээ нь paid"
+  "e.g. paid": "жишээ нь paid",
+  "Its workflow.": "Түүний ажлын урсгал.",
+  "Data kept in one meta: its params make the table, and are the columns of its grid, the fields of its form and the headings of its Excel import.": "Өгөгдлөө нэг метад хадгална: түүний параметрүүд хүснэгтийг үүсгэж, жагсаалтын багана, маягтын талбар, Excel импортын гарчиг болно."
 }

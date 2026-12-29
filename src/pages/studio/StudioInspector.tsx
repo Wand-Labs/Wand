@@ -311,7 +311,7 @@ export function ParamInspector({
           )}
           {v.is_select && (
             <>
-              {pick(t('Looks up'), ['datagrid', 'query'], t('The grid whose records are picked from.'))}
+              {pick(t('Looks up'), ['datagrid', 'model', 'query'], t('The grid whose records are picked from.'))}
               <OpenScreen onOpen={onOpen} name={refName} />
               {create}
             </>
@@ -703,7 +703,7 @@ export function ActionInspector({
         <TargetPicker
           label={type === 'excel_import' ? t('Excel import') : type === 'stage_query' ? t('Stage query') : t('Form')}
           targets={targets}
-          types={[type]}
+          types={type === 'stage_query' ? [type] : [type, 'model']}
           value={form}
           onChange={onForm}
           warning={!form ? t('Needed before Save.') : undefined}
@@ -717,7 +717,7 @@ export function ActionInspector({
           <TargetPicker
             label={t('Get (opens with)')}
             targets={targets}
-            types={['get']}
+            types={['get', 'model']}
             value={v.get_meta_id ? String(v.get_meta_id) : ''}
             onChange={(g) => onChange({ get_meta_id: g && !g.startsWith('k:') ? Number(g) : null })}
             hint={t('Decides the values the form opens with.')}

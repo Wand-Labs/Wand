@@ -78,6 +78,7 @@ function refHint(ownerType?: string | null): string {
     case 'app':
       return t("The screen this menu item opens.");
     case 'datagrid':
+    case 'model':
       return t("A lookup meta that supplies this column’s values. Optional.");
     case 'form':
       return t("A lookup or related meta for this field. Optional.");
@@ -952,7 +953,7 @@ export function MetaParamsPanel({ meta, options }: { meta: Meta; options: MetaOp
             </Section>
             )}
 
-            {['form', 'excel_import'].includes(meta.type?.code ?? '') && ['string', 'integer'].includes(form.data_type) && (
+            {['form', 'excel_import', 'model'].includes(meta.type?.code ?? '') && ['string', 'integer'].includes(form.data_type) && (
               <Section title={t("Autonumber")}>
                 <AutonumberEditor
                   json={form.json_config}
@@ -962,7 +963,7 @@ export function MetaParamsPanel({ meta, options }: { meta: Meta; options: MetaOp
               </Section>
             )}
 
-            {meta.type?.code === 'datagrid' && !form.parent_id && (
+            {['datagrid', 'model'].includes(meta.type?.code ?? '') && !form.parent_id && (
               <Section title={t("Grid column")}>
                 <Input
                   label={t("Width (px)")}
@@ -977,13 +978,13 @@ export function MetaParamsPanel({ meta, options }: { meta: Meta; options: MetaOp
               </Section>
             )}
 
-            {meta.type?.code === 'form' && !NOT_CALCULATED.includes(form.data_type) && (
+            {['form', 'model'].includes(meta.type?.code ?? '') && !NOT_CALCULATED.includes(form.data_type) && (
               <Section title={t("Calculated")}>
                 <FormulaInput value={form.expression_string} error={fe('expression_string')} onChange={(v) => set('expression_string', v)} />
               </Section>
             )}
 
-            {meta.type?.code === 'form' && !NOT_CALCULATED.includes(form.data_type) && !form.is_primary && (
+            {['form', 'model'].includes(meta.type?.code ?? '') && !NOT_CALCULATED.includes(form.data_type) && !form.is_primary && (
               <Section title={t("Consolidate")}>
                 <NativeSelect
                   label={t("Group")}
@@ -997,7 +998,7 @@ export function MetaParamsPanel({ meta, options }: { meta: Meta; options: MetaOp
               </Section>
             )}
 
-            {meta.type?.code === 'form' && !form.parent_id && (
+            {['form', 'model'].includes(meta.type?.code ?? '') && !form.parent_id && (
               <Section title={t("Form layout")}>
                 <GroupInput json={form.json_config} groups={groupNames(tree)} onChange={(v) => set('json_config', v)} />
               </Section>

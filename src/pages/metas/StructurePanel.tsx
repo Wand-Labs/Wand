@@ -380,7 +380,7 @@ function ApplyDialog({ meta, plan, onClose, onDone }: { meta: Meta; plan: Struct
     setBusy(true);
     setError(null);
     try {
-      onDone(await structureApi.apply(meta.id, plan.creating && makeScreens));
+      onDone(await structureApi.apply(meta.id, plan.creating && makeScreens && meta.type?.code !== 'model'));
     } catch (err) {
       setError(err instanceof ApiError ? err.message : t('The table could not be changed.'));
     } finally {
@@ -406,7 +406,7 @@ function ApplyDialog({ meta, plan, onClose, onDone }: { meta: Meta; plan: Struct
             </li>
           ))}
         </ul>
-        {plan.creating && (
+        {plan.creating && meta.type?.code !== 'model' && (
           <Checkbox
             label={t('Also make a grid and a form')}
             hint={t('A datagrid showing the rows and a form adding and editing them, with a field per column.')}

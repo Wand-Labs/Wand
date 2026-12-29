@@ -428,7 +428,7 @@ function Block({ title, children }: { title: string; children: ReactNode }) {
 /** When the group column holds ids, which meta's records name them, and by which field. */
 function LookupPicker({ options, value, onChange }: { options: MetaOption[]; value: ChartConfig['x_lookup']; onChange: (value: ChartConfig['x_lookup']) => void }) {
   const { def } = useMetaDef(value?.meta_id);
-  const metas = useMemo(() => metaChoices(options.filter((o) => o.type === 'datagrid' || o.type === 'form')), [options]);
+  const metas = useMemo(() => metaChoices(options.filter((o) => o.type === 'datagrid' || o.type === 'model' || o.type === 'form')), [options]);
   const fields = def ? visibleParams(def.params).map((p) => ({ id: p.field_path, label: p.label_name || p.field_path })) : [];
 
   return (

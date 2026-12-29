@@ -154,6 +154,7 @@ const NO_PREVIEW = [
   "theme",
   "menu_style",
   "structure",
+  "model",
   "query",
   "stage_query",
   "notification",
@@ -4514,7 +4515,7 @@ function MetaSettings({
     node,
   });
   const more: { id: string; label: string; node: ReactNode }[] = [
-    ...(code === "datagrid"
+    ...(code === "datagrid" || code === "model"
       ? [
           panel(
             "drilldown",
@@ -4536,7 +4537,7 @@ function MetaSettings({
           panel("filters", t("Filters"), <GridFilterLayoutPanel meta={meta} />),
         ]
       : []),
-    ...(code === "form"
+    ...(code === "form" || code === "model"
       ? [
           panel(
             "form",
@@ -4602,7 +4603,7 @@ function MetaSettings({
           panel("phone", t("Phone app"), <MobileSettingsPanel meta={meta} />),
         ]
       : []),
-    ...(isAdmin && code === "structure"
+    ...(isAdmin && (code === "structure" || code === "model")
       ? [
           panel(
             "table",

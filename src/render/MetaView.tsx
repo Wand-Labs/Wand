@@ -52,6 +52,7 @@ export function MetaView({ metaId, depth = 0, preset: given, fill }: { metaId: n
 
   switch (def.meta.type?.code) {
     case 'datagrid':
+    case 'model':
       return <GridView def={def} scope={preset?.fixed} initialFilters={preset?.filters} fill={fill} />;
     case 'form':
       return <FormView metaId={def.meta.id} recordId={linked} defaults={preset?.defaults} fixed={preset?.fixed} />;

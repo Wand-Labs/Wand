@@ -390,13 +390,15 @@ function sectionsFor(
     add('main', rowsLabel(code), <MetaParamsPanel key={paramsVersion} meta={meta} options={options} />);
   }
 
-  if (code === 'datagrid') {
+  // A model makes its table and is the grid, form and import over it: it has the settings of each.
+  if (isAdmin && code === 'model') add('table', 'Table', <StructurePanel key={`${meta.table_name}-${paramsVersion}`} meta={meta} />);
+  if (code === 'datagrid' || code === 'model') {
     add('buttons', 'Buttons', <MetaActionsPanel meta={meta} options={options} />);
     add('drilldown', 'Drilldown', <GridDrilldownPanel meta={meta} options={options} />);
     add('filters', 'Filters', <GridFilterLayoutPanel meta={meta} />);
     add('layout', 'Layout', <GridColumnsPanel meta={meta} />);
     add('styles', 'Styles', <GridStylesPanel meta={meta} />);
-    add('widget_views', 'Widget views', <GridWidgetViewsPanel meta={meta} />);
+    if (code === 'datagrid') add('widget_views', 'Widget views', <GridWidgetViewsPanel meta={meta} />);
   }
   if (code === 'gantt') add('timeline', 'Timeline', <GanttFieldsPanel meta={meta} />);
   // Buttons and a drilldown as a grid's: in the toolbar, and on a record's click and right-click menu.
@@ -414,7 +416,8 @@ function sectionsFor(
     add('calendar', 'Calendar', <CalendarSettingsPanel meta={meta} />);
     add('filters', 'Filters', <GridFilterLayoutPanel meta={meta} />);
   }
-  if (code === 'form') add('form', 'Layout and buttons', <FormSettingsPanel meta={meta} options={options} />);
+  if (code === 'form' || code === 'model') add('form', code === 'model' ? 'Form' : 'Layout and buttons', <FormSettingsPanel meta={meta} options={options} />);
+  if (code === 'model') add('import', 'Excel import', <ExcelImportDesigner meta={meta} />);
   // A line form (a detail's lines) can show its lines as widgets, as a grid its rows.
   if (code === 'form') add('widget_views', 'Widget views', <GridWidgetViewsPanel meta={meta} />);
   if (code === 'tabs') add('tab-style', 'Tab style', <TabsSettingsPanel meta={meta} />);

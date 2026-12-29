@@ -170,6 +170,7 @@ function WorkspaceSection({ section, record, recordKey }: { section: Section; re
 function SectionBody({ def, scope, record, recordKey, label }: { def: MetaDef; scope: Record<string, string>; record: DataRow; recordKey: string; label: string }) {
   switch (def.meta.type?.code) {
     case 'datagrid':
+    case 'model':
       return <GridView def={def} scope={scope} label={label} />;
     case 'matrix':
       return <MatrixView def={def} scope={scope} />;
