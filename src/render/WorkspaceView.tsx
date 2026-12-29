@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Edit01, GitBranch01 } from '@untitledui/icons';
+import { Edit01, GitBranch01, Printer } from '@untitledui/icons';
 import { ApiError } from '../lib/api';
 import { dataApi, type DataRow } from '../lib/dataApi';
 import type { MetaParam } from '../lib/metaApi';
@@ -13,6 +13,8 @@ import { FormView } from './FormView';
 import { GridView } from './GridView';
 import { MatrixView } from './MatrixView';
 import { MetaView } from './MetaView';
+import { ModelView } from './ModelView';
+import { PrintDialog, printsRecords } from './PrintDialog';
 import { RecordPicker, ReportView } from './ReportView';
 import { StatementView } from './StatementView';
 import { primaryKey, rowLabel, subgridParams, title, useGridWorkflow, useMetaDef, type MetaDef } from './definitions';
@@ -50,6 +52,7 @@ export function WorkspaceView({ def, recordId: given, single = false }: { def: M
   const [record, setRecord] = useState<DataRow | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
+  const [printing, setPrinting] = useState(false);
   const [reload, setReload] = useState(0);
 
   useEffect(() => setPicked(given ?? null), [given]);
@@ -117,6 +120,11 @@ export function WorkspaceView({ def, recordId: given, single = false }: { def: M
                     </Button>
                   </>
                 )}
+                {printsRecords(def.meta) && (
+                  <Button size="sm" color="secondary" iconLeading={Printer} onPress={() => setPrinting(true)}>
+                    {t('Print')}
+                  </Button>
+                )}
                 {canEdit && (
                   <Button size="sm" color="secondary" iconLeading={Edit01} onPress={() => setEditing(true)}>
                     {t('Edit')}
@@ -172,6 +180,8 @@ export function WorkspaceView({ def, recordId: given, single = false }: { def: M
         </Modal>
       )}
 
+      {printing && current && picked && <PrintDialog metaId={def.meta.id} recordId={picked} name={titleField ? String(current[titleField] ?? '') : rowLabel(current)} onClose={() => setPrinting(false)} />}
+
       {moving && current && picked && workflow && (
         <StatusDialog
           workflowId={workflow.id}
@@ -215,8 +225,9 @@ function WorkspaceSection({ section, record, recordKey, model }: { section: Sect
 function SectionBody({ def, scope, record, recordKey, label }: { def: MetaDef; scope: Record<string, string>; record: DataRow; recordKey: string; label: string }) {
   switch (def.meta.type?.code) {
     case 'datagrid':
-    case 'model':
       return <GridView def={def} scope={scope} label={label} />;
+    case 'model':
+      return <ModelView def={def} scope={scope} label={label} />;
     case 'matrix':
       return <MatrixView def={def} scope={scope} />;
     case 'statement':

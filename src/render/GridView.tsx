@@ -29,6 +29,7 @@ import {
   FlipBackward,
   GitBranch01,
   Plus,
+  Printer,
   SearchLg,
   Send01,
   Trash01,
@@ -91,6 +92,8 @@ import { FormView, type Consolidating } from "./FormView";
 import { GridFilters, type Filters } from "./GridFilters";
 import { FilterIcon, type FilterIconHandle } from "../components/animated-icons/FilterIcon";
 import { PivotView, pivotParams } from "./PivotView";
+import { PrintDialog, printsRecords } from "./PrintDialog";
+import { useFormScope } from "./tabValues";
 import { GridSidebar, readFiltersFolded, saveFiltersFolded } from "./GridSidebar";
 import { ImportView } from "./ImportView";
 import {
@@ -167,7 +170,7 @@ export const iconOf = (a: MetaAction) =>
   (a.icon_cls && actionIcons[a.icon_cls]) || kindIcons[a.action];
 
 /** The column a workflow adds to its grid when the grid doesn't list status_id itself. */
-const statusColumn = {
+export const statusColumn = {
   id: -1,
   field_path: "status_id",
   param_name: "status_id",
@@ -624,6 +627,8 @@ export function GridView({
   label,
   fill,
   bare = false,
+  views = [],
+  onView,
 }: {
   def: MetaDef;
   fixed?: Filters;
@@ -634,6 +639,9 @@ export function GridView({
   fill?: boolean;
   /** Only the rows, no toolbar and no pager (a subgrid). The pager still shows when there is more than one page. */
   bare?: boolean;
+  /** Other screens for its records, offered in the view switch; onView hears one picked (see ModelView). */
+  views?: { id: string; label: string }[];
+  onView?: (view: string) => void;
 }) {
   const { meta, params } = def;
   const workflow = useGridWorkflow(meta);
@@ -651,9 +659,11 @@ export function GridView({
   // Any grid's records can be pivoted, except a bare one's, which has no toolbar to switch from.
   const pivots = !bare && pivotParams(visibleParams(params)).length > 0;
   const pivotView = pivots && viewKey === "pivot";
+  const [printing, setPrinting] = useState<DataRow | null>(null);
   const pickView = (next: string) => {
     setViewKey(next);
     saveGridView(meta.id, next);
+    if (views.some((v) => v.id === next)) return onView?.(next);
     // A pivot has no rows to pick, so the row buttons must not act on one picked before.
     if (next === "pivot") setSelected(null);
   };
@@ -1328,6 +1338,7 @@ export function GridView({
         ? [{ key: "drill", label: rowDrill.label || t("Open"), icon: ArrowUpRight, onSelect: () => drill!({ metaId: rowDrill.meta_id, params: drillParams(rowDrill, row), open: rowDrill.open_in, label: rowName(row) || title(meta) }) }]
         : []),
       ...usable.filter((a) => a.action !== "delete").map(entry),
+      ...((row || more) && printsRecords(meta) ? [{ key: "print", label: t("Print"), icon: Printer, disabled: !row, onSelect: () => row && setPrinting(row) }] : []),
       ...((row || more) && workflow ? [{ key: "status", label: t("Change status"), icon: GitBranch01, disabled: !row, onSelect: () => row && setChangingStatus(row) }] : []),
       { key: "s1", separator: true as const },
       ...(row && column && value != null && value !== ""
@@ -1548,11 +1559,11 @@ export function GridView({
   // The Table | widget view switch: in the toolbar, or (the page's main grid) level with the page's breadcrumb.
   const pageTools = usePageTools();
   const toolsAbove = fill && pageTools ? pageTools : null;
-  const viewSwitch = (pivots || widgetViews.length > 0) && (
+  const viewSwitch = (pivots || widgetViews.length > 0 || views.length > 0) && (
     <SlidingButtonGroup
       aria-label={t("View")}
       value={pivotView ? "pivot" : widgetView ? String(widgetView.id) : "table"}
-      options={[{ id: "table", label: t("Table") }, ...widgetViews.map((v) => ({ id: String(v.id), label: v.widget.name })), ...(pivots ? [{ id: "pivot", label: t("Pivot") }] : [])]}
+      options={[{ id: "table", label: t("Table") }, ...widgetViews.map((v) => ({ id: String(v.id), label: v.widget.name })), ...(pivots ? [{ id: "pivot", label: t("Pivot") }] : []), ...views.map((v) => ({ id: v.id, label: t(v.label) }))]}
       onChange={pickView}
     />
   );
@@ -2173,6 +2184,7 @@ export function GridView({
           />
         )}
 
+      {printing && <PrintDialog metaId={meta.id} recordId={String(printing[key])} name={rowName(printing)} onClose={() => setPrinting(null)} />}
       {running && running.action.action === "service" && (
         <ServiceDialog
           action={running.action}
@@ -2332,6 +2344,7 @@ export function ActionDialog({
         ? `${action.label} · ${rowName}`
         : action.label;
   const openIn = openInOf(action);
+  const { fixed, starts } = useFormScope(scope);
   if (journal) return null;
   const form = (close: () => void) => (
     <FormView
@@ -2343,8 +2356,8 @@ export function ActionDialog({
           : undefined
       }
       consolidate={consolidate}
-      fixed={scope}
-      defaults={running.defaults}
+      fixed={fixed}
+      defaults={starts ? { ...starts, ...running.defaults } : running.defaults}
       embedded
       onCancel={close}
       onSaved={(_, next) => onSaved(next)}

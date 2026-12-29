@@ -49,6 +49,7 @@ import { TranslationsPanel } from './TranslationsPanel';
 import { MetaPermissionsPanel, StatusPermissionsPanel } from './PermissionsPanel';
 import { WidgetDesigner } from './WidgetDesigner';
 import { WorkflowDesigner } from './WorkflowDesigner';
+import { ModelReportPanel, ModelTabsPanel, ModelViewsPanel } from './ModelPanels';
 import { ModelWorkflowPanel } from './ModelWorkflowPanel';
 import { useAuth } from '../../auth/AuthContext';
 import { t } from '@/i18n';
@@ -419,6 +420,11 @@ function sectionsFor(
     add('filters', 'Filters', <GridFilterLayoutPanel meta={meta} />);
   }
   if (code === 'form' || code === 'model') add('form', code === 'model' ? 'Form' : 'Layout and buttons', <FormSettingsPanel meta={meta} options={options} />);
+  if (code === 'model') {
+    add('tabs', 'Tabs', <ModelTabsPanel meta={meta} options={options} />);
+    add('views', 'Views', <ModelViewsPanel meta={meta} />);
+    add('report', 'Report', <ModelReportPanel meta={meta} />);
+  }
   if (code === 'model') add('import', 'Excel import', <ExcelImportDesigner meta={meta} />);
   // A line form (a detail's lines) can show its lines as widgets, as a grid its rows.
   if (code === 'form') add('widget_views', 'Widget views', <GridWidgetViewsPanel meta={meta} />);

@@ -24,6 +24,8 @@ export interface ListQuery {
   /** Calendars: only records overlapping [from, to), as YYYY-MM-DD. */
   from?: string;
   to?: string;
+  /** Which of a model's views the records are for: its fields place them (json_config.view_calendar…). */
+  view?: 'calendar' | 'gantt' | 'map';
   /** Filter values by field_path; a query grid's :named parameters take theirs from here too. */
   filter?: Record<string, string>;
   /** Exact values that always hold, whether or not the field is a filter, e.g. a workspace's record (tender_id). */

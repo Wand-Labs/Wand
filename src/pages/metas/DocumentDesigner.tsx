@@ -136,6 +136,9 @@ interface FieldInfo {
  * The server makes the PDF from it (see App\Support\Documents), so Preview shows exactly what
  * prints.
  */
+/** Params that print as a table of lines: a report's details, a model's workspace sections. */
+const LINES = ['detail', 'subgrid'];
+
 export function DocumentDesigner({ meta }: { meta: Meta }) {
   const [layout, setLayoutState] = useState<Layout | null>(null);
   const [saved, setSaved] = useState('');
@@ -145,10 +148,11 @@ export function DocumentDesigner({ meta }: { meta: Meta }) {
   const [zoom, setZoom] = useState(3);
   const [params, setParams] = useState<MetaParam[]>([]);
   const [lineFields, setLineFields] = useState<Record<string, FieldInfo[]>>({});
-  const [named, setNamed] = useState(() => ({
-    title: typeof meta.json_config?.title === 'string' ? meta.json_config.title : '',
-    number: typeof meta.json_config?.number_field === 'string' ? meta.json_config.number_field : '',
-  }));
+  const [named, setNamed] = useState(() => {
+    // A model keeps its document's settings under report (backend: Documents::settings).
+    const config = (meta.type?.code === 'model' ? (meta.json_config?.report as Record<string, unknown> | undefined) : meta.json_config) ?? {};
+    return { title: typeof config.title === 'string' ? config.title : '', number: typeof config.number_field === 'string' ? config.number_field : '' };
+  });
   const [title, setTitle] = useState(named.title);
   const [numberField, setNumberField] = useState(named.number);
   const [busy, setBusy] = useState(false);
@@ -170,7 +174,7 @@ export function DocumentDesigner({ meta }: { meta: Meta }) {
     );
     metaApi.params(meta.id).then(async (ps) => {
       setParams(ps);
-      const details = ps.filter((p) => p.data_type === 'detail' && p.ref_meta_id);
+      const details = ps.filter((p) => LINES.includes(p.data_type) && p.ref_meta_id);
       const entries = await Promise.all(
         details.map(async (d) => {
           const lps = await metaApi.params(d.ref_meta_id!).catch(() => [] as MetaParam[]);
@@ -187,7 +191,7 @@ export function DocumentDesigner({ meta }: { meta: Meta }) {
     () => params.filter((p) => p.data_type !== 'detail' && p.data_type !== 'subgrid' && p.data_type !== 'signature').map((p) => ({ path: p.field_path, label: p.label_name || p.field_path, type: p.data_type, select: p.is_select })),
     [params],
   );
-  const details = useMemo(() => params.filter((p) => p.data_type === 'detail').map((p) => ({ path: p.field_path, label: p.label_name || p.field_path })), [params]);
+  const details = useMemo(() => params.filter((p) => LINES.includes(p.data_type)).map((p) => ({ path: p.field_path, label: p.label_name || p.field_path })), [params]);
 
   /** Changes the layout; `mark` false for the moves of one drag, whose start was already marked. */
   const change = useCallback(

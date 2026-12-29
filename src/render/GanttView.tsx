@@ -98,7 +98,7 @@ export function GanttView({ def, scope, initialFilters }: { def: MetaDef; scope?
   useEffect(() => {
     if (!startField) return;
     let live = true;
-    dataApi.list(meta.id, { from: ymd(from), to: ymd(addDays(from, DAYS)), per_page: 100, sort: startField, dir: 'asc', filter: filters, scope }).then(
+    dataApi.list(meta.id, { view: 'gantt', from: ymd(from), to: ymd(addDays(from, DAYS)), per_page: 100, sort: startField, dir: 'asc', filter: filters, scope }).then(
       (r) => {
         if (!live) return;
         setRows(r.data);

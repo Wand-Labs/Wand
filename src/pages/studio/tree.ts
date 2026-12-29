@@ -426,7 +426,7 @@ function gridForm(screen: Screen | null): Pick<ActionNode, 'formKey'> & { id: nu
 }
 
 /** Metas a menu item or tab can open. */
-const OPENABLE = ['datagrid', 'model', 'form', 'tabs', 'page', 'dashboard', 'chart', 'calendar', 'gantt', 'map', 'statement', 'report', 'workspace', 'matrix', 'query', 'excel_import', 'stage_query'];
+export const OPENABLE = ['datagrid', 'model', 'form', 'tabs', 'page', 'dashboard', 'chart', 'calendar', 'gantt', 'map', 'statement', 'report', 'workspace', 'matrix', 'query', 'excel_import', 'stage_query'];
 
 /** An existing meta to place, found by typing its name instead of listed in the palette. */
 export interface PaletteLookup {

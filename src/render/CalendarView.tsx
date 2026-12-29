@@ -146,7 +146,7 @@ export function CalendarView({ def, scope, initialFilters }: { def: MetaDef; sco
     if (!startField) return;
     let live = true;
     dataApi
-      .list(meta.id, { from: ymd(days[0]), to: ymd(addDays(lastDay, 1)), per_page: 100, sort: startField, dir: 'asc', filter: filters, scope })
+      .list(meta.id, { view: 'calendar', from: ymd(days[0]), to: ymd(addDays(lastDay, 1)), per_page: 100, sort: startField, dir: 'asc', filter: filters, scope })
       .then(
         (r) => {
           if (!live) return;

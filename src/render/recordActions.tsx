@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { ArrowUpRight } from '@untitledui/icons';
+import { ArrowUpRight, Printer } from '@untitledui/icons';
 import { ApiError } from '../lib/api';
 import { dataApi, type DataRow } from '../lib/dataApi';
 import type { Meta, MetaAction, MetaParam } from '../lib/metaApi';
@@ -12,6 +12,7 @@ import { primaryKey, title, useActions } from './definitions';
 import { drilldownOf, drillParams, useDrilldown } from './drilldown';
 import type { Filters } from './GridFilters';
 import { abilityOf, actionParams, ActionDialog, iconOf, ImportDialog, StageQueryDialog, type Running } from './GridView';
+import { PrintDialog, printsRecords } from './PrintDialog';
 import { ServiceDialog } from './ServiceDialog';
 import { t } from '@/i18n';
 
@@ -53,6 +54,8 @@ export function useRecordActions({
   const [deleteBusy, setDeleteBusy] = useState(false);
   const [menu, setMenu] = useState<{ at: MenuPoint; row: DataRow } | null>(null);
 
+  const [printing, setPrinting] = useState<DataRow | null>(null);
+
   const usable = (actions ?? []).filter((a) => a.action !== 'consolidate' && can(a.form_meta_id, abilityOf[a.action]));
   const fits = (a: MetaAction, row?: DataRow | null) => actionFits(a, row, userVars);
   /** The toolbar's buttons: those shown there that need no record, Add first. */
@@ -91,11 +94,13 @@ export function useRecordActions({
     return [
       ...(rowDrill ? [{ key: 'drill', label: rowDrill.label || t('Open'), icon: ArrowUpRight, onSelect: () => openDrill(row) }] : []),
       ...forRow.filter((a) => a.action !== 'delete').map(entry),
+      ...(prints ? [{ key: 'print', label: t('Print'), icon: Printer, onSelect: () => setPrinting(row) }] : []),
       { key: 's1', separator: true as const },
       ...forRow.filter((a) => a.action === 'delete').map(entry),
     ];
   };
-  const hasMenu = !!rowDrill || usable.length > 0;
+  const prints = printsRecords(meta);
+  const hasMenu = !!rowDrill || usable.length > 0 || prints;
 
   /** For a record's onContextMenu: its menu, when it has anything in it. */
   const openMenu = (e: React.MouseEvent, row: DataRow) => {
@@ -130,6 +135,7 @@ export function useRecordActions({
     <>
       {menu && <ContextMenu at={menu.at} title={nameOf(menu.row) || title(meta)} entries={entries(menu.row)} onClose={() => setMenu(null)} />}
 
+      {printing && <PrintDialog metaId={meta.id} recordId={String(printing[key])} name={nameOf(printing)} onClose={() => setPrinting(null)} />}
       {running && formId && running.action.action === 'import' && (
         <ImportDialog label={running.action.label} importId={formId} onClose={() => setRunning(null)} onDone={done} />
       )}

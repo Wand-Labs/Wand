@@ -44,10 +44,15 @@ import { SkeletonList, SkeletonSettings } from '@/components/Skeletons';
  */
 
 /** Sets some json_config keys, merged into what the server has (so settings saved together keep each other's keys). */
-async function saveConfig(metaId: number, patch: Record<string, unknown>) {
+export async function saveConfig(metaId: number, patch: Record<string, unknown>) {
   await metaApi.update(metaId, { json_config_patch: patch });
   clearRenderCache();
 }
+
+/** A calendar's, gantt's or map's settings: a model keeps each view's apart, under view_{view}. */
+export const viewConfigOf = (meta: Meta, view: string) => ((meta.type?.code === 'model' ? meta.json_config?.[`view_${view}`] : meta.json_config) ?? {}) as Record<string, unknown>;
+export const saveView = (meta: Meta, view: string, values: Record<string, unknown>) =>
+  saveConfig(meta.id, meta.type?.code === 'model' ? { [`view_${view}`]: Object.fromEntries(Object.entries(values).filter(([, v]) => v !== null)) } : values);
 
 function useParams(metaId: number) {
   const [params, setParams] = useState<MetaParam[] | null>(null);
@@ -62,7 +67,7 @@ function useParams(metaId: number) {
 const fieldSources = (params: MetaParam[]) =>
   params.filter((p) => p.data_type !== 'detail' && p.data_type !== 'subgrid').map((p) => ({ id: p.field_path, label: t('{field} (this row)', { field: p.label_name || p.field_path }) }));
 
-function Panel({ title, description, actions, children, bare = false }: { title: string; description: string; actions?: ReactNode; children: ReactNode; /** Only the settings (a narrow side panel). */ bare?: boolean }) {
+export function Panel({ title, description, actions, children, bare = false }: { title: string; description: string; actions?: ReactNode; children: ReactNode; /** Only the settings (a narrow side panel). */ bare?: boolean }) {
   if (bare) return <div aria-label={title}>{children}</div>;
   return (
     <section className="rounded-xl bg-primary shadow-md dark:shadow-[0_4px_16px_-4px_rgb(255_255_255/0.07)]" aria-label={title}>
@@ -90,7 +95,7 @@ function SavedPreview({ metaId, render }: { metaId: number; render: (def: MetaDe
 }
 
 /** Save button state shared by the panels. */
-function useSaving() {
+export function useSaving() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [version, setVersion] = useState(0);
@@ -757,7 +762,7 @@ const hourLabel = (h: number) => new Date(2000, 0, 1, h).toLocaleTimeString(unde
  * Left empty, each key falls back the way CalendarView does (first date field, first text field…).
  */
 export function CalendarSettingsPanel({ meta }: { meta: Meta }) {
-  const config = meta.json_config ?? {};
+  const config = viewConfigOf(meta, 'calendar');
   const text = (key: string) => (typeof config[key] === 'string' ? (config[key] as string) : '');
   const hour = (key: string) => (typeof config[key] === 'number' ? String(config[key]) : '');
   const [start, setStart] = useState(text('start_field'));
@@ -794,7 +799,7 @@ export function CalendarSettingsPanel({ meta }: { meta: Meta }) {
 
   const save = () =>
     run(async () => {
-      await saveConfig(meta.id, {
+      await saveView(meta, 'calendar', {
         start_field: start || null,
         end_field: end || null,
         duration_field: duration || null,
@@ -909,7 +914,7 @@ export function CalendarSettingsPanel({ meta }: { meta: Meta }) {
  * legend_field. Left empty, each falls back the way MapView does (first map field, first text field).
  */
 export function MapSettingsPanel({ meta }: { meta: Meta }) {
-  const config = meta.json_config ?? {};
+  const config = viewConfigOf(meta, 'map');
   const text = (key: string) => (typeof config[key] === 'string' ? (config[key] as string) : '');
   const [location, setLocation] = useState(text('location_field'));
   const [titleField, setTitleField] = useState(text('title_field'));
@@ -935,7 +940,7 @@ export function MapSettingsPanel({ meta }: { meta: Meta }) {
 
   const save = () =>
     run(async () => {
-      await saveConfig(meta.id, {
+      await saveView(meta, 'map', {
         location_field: location || null,
         title_field: titleField || null,
         color_field: colorField || null,
@@ -1134,7 +1139,7 @@ export function GridFilterLayoutPanel({ meta }: { meta: Meta }) {
   );
 }
 
-const POSITION_LABELS: Partial<Record<FieldPosition, string>> = {
+export const POSITION_LABELS: Partial<Record<FieldPosition, string>> = {
   start: 'Start date',
   end: 'End date',
   title: 'Bar title',
@@ -1361,7 +1366,7 @@ export function FormSettingsPanel({ meta, options }: { meta: Meta; options: Meta
   }, [meta.id, layout]);
   const { busy, error, run } = useSaving();
   const dirty = JSON.stringify([printId, saveAndAdd, layout, dedupe]) !== saved;
-  const reports = options.filter((o) => o.type === 'report');
+  const reports = options.filter((o) => o.type === 'report' || (o.type === 'model' && o.id === meta.id));
   const formState = JSON.stringify([printId, saveAndAdd, layout, dedupe]);
   const narrow = useContext(NarrowSettings);
   useAutoSave(narrow, formState, dirty, () =>
