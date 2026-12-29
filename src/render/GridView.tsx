@@ -97,6 +97,7 @@ import {
   isNestedSubgrid,
   isOneToOne,
   primaryKey,
+  isModelWorkspace,
   subgridParams,
   title,
   useActions,
@@ -107,7 +108,7 @@ import {
 } from "./definitions";
 import { ROW_HEIGHTS, rowHeightOf } from "./rowHeight";
 import { cellStyle, rowStyle, styleRulesOf } from "./cellStyles";
-import { drilldownOf, drillParams, useDrilldown } from "./drilldown";
+import { RECORD_CHANGED, drilldownOf, drillParams, useDrilldown, type Drilldown } from "./drilldown";
 import { StageQueryView } from "./StageQueryView";
 import { useGridShortcuts } from "./gridShortcuts";
 import { StatusBadge, StatusDialog } from "./StatusDialog";
@@ -699,7 +700,9 @@ export function GridView({
       ),
     [params, fixed, scope],
   );
-  const subgrids = useMemo(() => subgridParams(params), [params]);
+  // A model's are its workspace's sections instead (WorkspaceView).
+  const workspace = isModelWorkspace(def);
+  const subgrids = useMemo(() => (workspace ? [] : subgridParams(params)), [params, workspace]);
   const below = useMemo(
     () => subgrids.filter((s) => !isNestedSubgrid(s)),
     [subgrids],
@@ -832,7 +835,10 @@ export function GridView({
   const editActionFor = (row: DataRow) => toolbar.find((a) => a.action === "edit" && fits(a, row));
   // A drilldown on the grid opens from each row's button; one on a column, from its values.
   const drill = useDrilldown();
-  const rowDrill = drill ? drilldownOf(meta.json_config) : null;
+  // A model with linked metas opens the record's workspace, unless it has a drilldown of its own.
+  const rowDrill: Drilldown | null = drill
+    ? drilldownOf(meta.json_config) ?? (workspace ? { meta_id: meta.id, params: { id: key }, open_in: "page" } : null)
+    : null;
   // The column of row buttons (Open, and actions with show_in_row) shows only when the grid turns it on
   // (json_config.row_actions); the same actions stay in the row's right-click menu, and a double click still opens it.
   const showRowActions = meta.json_config?.row_actions === true && (rowActions.length > 0 || !!rowDrill);
@@ -889,6 +895,12 @@ export function GridView({
   const [result, setResult] = useState<Page<DataRow> | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [reload, setReload] = useState(0);
+  // A record changed in its workspace, which covers this grid: the rows are read again.
+  useEffect(() => {
+    const again = (e: Event) => (e as CustomEvent<number>).detail === meta.id && setReload((n) => n + 1);
+    window.addEventListener(RECORD_CHANGED, again);
+    return () => window.removeEventListener(RECORD_CHANGED, again);
+  }, [meta.id]);
   // Refreshed by hand: once its records are back, the rows dip and come back, so the reload shows
   // even when it is quick and nothing changed.
   const refreshedByHand = useRef(false);

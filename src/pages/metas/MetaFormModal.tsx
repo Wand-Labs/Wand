@@ -341,7 +341,7 @@ export function MetaFormModal({
       <code className="text-xs">address.city</code>.
     </>
   );
-  const tableHint = typeCode === 'structure' || typeCode === 'model' ? t('Its new table: small letters, digits and _.') : isAdmin ? t('The table this screen reads and writes.') : t('The table it reads and writes.');
+  const tableHint = typeCode === 'structure' ? t('Its new table: small letters, digits and _.') : isAdmin ? t('The table this screen reads and writes.') : t('The table it reads and writes.');
   const tableField = row(
     t('Database table'),
     tableHint,
@@ -476,7 +476,7 @@ export function MetaFormModal({
                         />,
                       )}
                     {/* Editing in the dialog, the table sits with the name; on the page, in Data source. */}
-                    {!parts && !creating && tableField}
+                    {!parts && !creating && typeCode !== 'model' && tableField}
                   </>,
                 )}
                 {row(

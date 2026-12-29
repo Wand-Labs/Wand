@@ -336,6 +336,9 @@ export function subgridParams(params: MetaParam[]): (MetaParam & { ref_meta_id: 
   return params.filter((p): p is MetaParam & { ref_meta_id: number } => p.is_show && p.data_type === 'subgrid' && !!p.ref_meta_id);
 }
 
+/** A model is also the workspace of its records when params link other metas to it (data_type subgrid): each is a section. */
+export const isModelWorkspace = (def: { meta: Meta; params: MetaParam[] }) => def.meta.type?.code === 'model' && subgridParams(def.params).length > 0;
+
 /** A detail with json_config.one is one-to-one: at most one record points back, edited as a section of the form, not as lines. */
 export const isOneToOne = (p: MetaParam) => p.json_config?.one === true;
 

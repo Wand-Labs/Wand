@@ -434,7 +434,7 @@ function sectionsFor(
 
   // The options, a section for each use. Data source: its table for everyone, the query and an
   // outside service for admins (a stage query edits its SQL above instead).
-  if (!['app', 'tabs', 'theme', 'menu_style', 'website', 'screen'].includes(code)) {
+  if (!['app', 'tabs', 'theme', 'menu_style', 'website', 'screen', 'model'].includes(code)) {
     add('data-source', 'Data source', optionsPart(['table', 'query', 'service'], t('Data source'), isAdmin ? t('Its table, query or outside service.') : t('The table its records are kept in.')));
   }
   if (isAdmin && code === 'form') add('scripts', 'Scripts', optionsPart(['scripts'], t('Scripts'), t('JavaScript run on load, change and save.')));

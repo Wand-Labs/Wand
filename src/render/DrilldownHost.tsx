@@ -10,7 +10,7 @@ import { MetaView } from './MetaView';
 import { ReportView } from './ReportView';
 import { StatementView } from './StatementView';
 import { WorkspaceView } from './WorkspaceView';
-import { title, useMetaDef } from './definitions';
+import { isModelWorkspace, title, useMetaDef } from './definitions';
 import { PageToolsRow } from './pageTools';
 import { DrilldownContextProvider, useDrilldown, type DrillTarget } from './drilldown';
 import { t } from '@/i18n';
@@ -179,8 +179,10 @@ function DrillTargetView({ target, fill = false }: { target: DrillTarget; /** A 
   if (!def) return <SkeletonTable />;
 
   switch (def.meta.type?.code) {
-    case 'datagrid':
     case 'model':
+      if (target.params.id && isModelWorkspace(def)) return <WorkspaceView def={def} recordId={target.params.id} single />;
+      return <GridView def={def} fixed={target.params} fill={fill} />;
+    case 'datagrid':
       return <GridView def={def} fixed={target.params} fill={fill} />;
     case 'statement':
       return <StatementView def={def} fixed={target.params} />;

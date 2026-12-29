@@ -59,14 +59,14 @@ export function StructurePanel({
     try {
       const [p, list] = await Promise.all([structureApi.plan(meta.id), metaApi.params(meta.id)]);
       setPlan(p);
-      setParams(list.filter((x) => x.parent_id === null).sort((a, b) => a.order_number - b.order_number));
+      setParams(list.filter((x) => x.parent_id === null && !(meta.type?.code === 'model' && x.data_type === 'subgrid')).sort((a, b) => a.order_number - b.order_number));
       setError(null);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : t('The table could not be checked.'));
     } finally {
       setChecking(false);
     }
-  }, [meta.id]);
+  }, [meta.id, meta.type?.code]);
 
   useEffect(() => {
     check();
@@ -140,7 +140,7 @@ export function StructurePanel({
               </TooltipTrigger>
             </Tooltip>
           )}
-          {plan.creating ? (
+          {plan.creating && meta.type?.code !== 'model' ? (
             <TableNameInput key={plan.table} value={plan.table ?? ''} onSave={saveTable} />
           ) : (
             <code className="rounded bg-secondary px-1.5 py-0.5 font-mono text-secondary">{plan.table || t('not set')}</code>

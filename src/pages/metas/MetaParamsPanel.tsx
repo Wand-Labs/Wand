@@ -100,6 +100,7 @@ function refHint(ownerType?: string | null): string {
 function configHint(dataType: string, ownerType?: string | null): string {
   if (ownerType === 'excel_import') return '{ "options": ["pcs", "box"] }  or { "column": "C" } to read a column by letter  or { "header": "Heading in the file" }  or, for dates, { "format": "d/m/Y" }';
   if (ownerType === 'tabs' || ownerType === 'app') return '{ "filters": { "status": "draft" } } — filters start at it   { "fixed": { "requested_by": "{user_name}" } } — always, and new records get it   { "defaults": { "needed_by": "{today}" } } — a form starts with it.   Also {user_id}, {user_email}.';
+  if (ownerType === 'model' && dataType === 'subgrid') return '{ "scope": { "author_id": "id" } }   // field of the linked meta <- field of this record. Not needed when it has a lookup to this model';
   if (dataType === 'subgrid') return '{ "params": { "supplier_id": "id" } }   // subgrid parameter <- field of the picked row.   Add "display": "nested" to open it inside each row instead of under the grid';
   if (dataType === 'detail') return '{ "foreign_key": "order_id", "amount": ["quantity", "unit_price"], "total_field": "total" }   or one-to-one, one record shown as a section: { "foreign_key": "supplier_id", "one": true }   Add "criteria": "roleId == 1 || appMetaId == 2 || supplierTypeId == 3" to use it only when that holds';
   if (dataType === 'singlefile' || dataType === 'multifile')
@@ -849,7 +850,7 @@ export function MetaParamsPanel({ meta, options }: { meta: Meta; options: MetaOp
                     value={form.data_type}
                     onChange={(e) => set('data_type', e.target.value)}
                     hint={fe('data_type')}
-                    options={dataTypes.map((item) => ({ label: item, value: item }))}
+                    options={dataTypes.map((item) => ({ label: item === 'subgrid' && meta.type?.code === 'model' ? t('subgrid (workspace section)') : item, value: item }))}
                   />
                 )}
               </div>
@@ -884,7 +885,7 @@ export function MetaParamsPanel({ meta, options }: { meta: Meta; options: MetaOp
                   <MetaLookupField
                     label={t("Refers to")}
                     isOptional
-                    labelTooltip={refHint(meta.type?.code)}
+                    labelTooltip={meta.type?.code === 'model' && form.data_type === 'subgrid' ? t('The model or other meta shown as a section when a record is opened. Its lookup to this model keeps it to that record.') : refHint(meta.type?.code)}
                     value={form.ref_meta_id}
                     onChange={(v) => set('ref_meta_id', v)}
                     hint={fe('ref_meta_id')}

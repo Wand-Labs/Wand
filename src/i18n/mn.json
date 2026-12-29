@@ -3716,5 +3716,8 @@
   "{name} workflow": "{name} ажлын урсгал",
   "New workflow": "Шинэ ажлын урсгал",
   "Set its statuses and moves": "Төлөв, шилжилтийг нь тохируулах",
-  "The statuses its records move through. After choosing one, use Apply to database under Table: it adds the status column.": "Бичлэгүүд нь дамжих төлөвүүд. Сонгосны дараа Хүснэгт хэсгийн «Apply to database» товчийг дарж төлвийн багана нэмнэ."
+  "The statuses its records move through. After choosing one, use Apply to database under Table: it adds the status column.": "Бичлэгүүд нь дамжих төлөвүүд. Сонгосны дараа Хүснэгт хэсгийн «Apply to database» товчийг дарж төлвийн багана нэмнэ.",
+  "\"{name}\" is not connected to this record yet. Give it a lookup field that refers to this model.": "\"{name}\" энэ бичлэгтэй хараахан холбогдоогүй байна. Энэ модель руу заасан сонголтын талбар нэмнэ үү.",
+  "subgrid (workspace section)": "subgrid (ажлын талбарын хэсэг)",
+  "The model or other meta shown as a section when a record is opened. Its lookup to this model keeps it to that record.": "Бичлэгийг нээхэд хэсэг болж харагдах модель эсвэл өөр мета. Энэ модель руу заасан сонголтын талбар нь зөвхөн тухайн бичлэгийнхийг харуулна."
 }

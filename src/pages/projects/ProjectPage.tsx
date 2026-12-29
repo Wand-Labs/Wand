@@ -4332,6 +4332,7 @@ const NO_DATA_SOURCE = [
   "screen",
   "project",
   "dashboard",
+  "model",
 ];
 
 /** The designer's onLoose: given, it is the project canvas (the Statuses list loads its own). */

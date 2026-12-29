@@ -18,7 +18,7 @@ import { QueryView } from './QueryView';
 import { StageQueryView } from './StageQueryView';
 import { StatementView } from './StatementView';
 import { WorkspaceView } from './WorkspaceView';
-import { presetOf, useMetaDef, type MetaDef, type Preset } from './definitions';
+import { isModelWorkspace, presetOf, useMetaDef, type MetaDef, type Preset } from './definitions';
 import { ThemeView } from './ThemeView';
 import { MenuStylePreview, menuSettingsOf } from '../pages/metas/MenuStyleDesigner';
 import { appImageUrl } from '../lib/appImageApi';
@@ -51,8 +51,10 @@ export function MetaView({ metaId, depth = 0, preset: given, fill }: { metaId: n
   if (depth > MAX_DEPTH) return <Alert>{t('These screens are nested too deeply to show.')}</Alert>;
 
   switch (def.meta.type?.code) {
-    case 'datagrid':
     case 'model':
+      if (linked && isModelWorkspace(def)) return <WorkspaceView def={def} recordId={linked} single />;
+      return <GridView def={def} scope={preset?.fixed} initialFilters={preset?.filters} fill={fill} />;
+    case 'datagrid':
       return <GridView def={def} scope={preset?.fixed} initialFilters={preset?.filters} fill={fill} />;
     case 'form':
       return <FormView metaId={def.meta.id} recordId={linked} defaults={preset?.defaults} fixed={preset?.fixed} />;
