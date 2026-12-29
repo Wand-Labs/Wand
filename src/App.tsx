@@ -4,7 +4,7 @@ import SetPassword from './pages/SetPassword';
 import ForgotPassword from './pages/ForgotPassword';
 import { AppShell } from './components/AppShell';
 import { ScreenApp } from './render/ScreenApp';
-import AdminPage, { AdminBankPage, AdminExchangeRatesPage, AdminIntegrationsPage, AdminInvitesPage, AdminLanguagesPage, AdminRolesPage } from './pages/AdminPage';
+import AdminPage, { AdminExchangeRatesPage, AdminInvitesPage, AdminLanguagesPage, AdminRolesPage } from './pages/AdminPage';
 import { MetaPermissionsPage, StatusPermissionsPage, UserRolesPage, WorkflowsPage } from './pages/AccessListPages';
 import WorkflowWorkspacePage from './pages/WorkflowWorkspacePage';
 import UserWorkspacePage from './pages/UserWorkspacePage';
@@ -30,23 +30,6 @@ import PageBuilderPage from './pages/PageBuilderPage';
 import DrawingEditorPage from './pages/drawing/DrawingEditorPage';
 import QueryBuilderPage from './pages/QueryBuilderPage';
 import WidgetsPage from './pages/WidgetsPage';
-import ApprovePage from './pages/market/ApprovePage';
-import CompanyPage from './pages/market/CompanyPage';
-import ContractPage from './pages/market/ContractPage';
-import ContractsPage from './pages/market/ContractsPage';
-import NewContractPage from './pages/market/NewContractPage';
-import PaymentsPage from './pages/market/PaymentsPage';
-import JoinPage from './pages/market/JoinPage';
-import MarketAccountPage from './pages/market/MarketAccountPage';
-import MarketDisputesPage from './pages/market/MarketDisputesPage';
-import MarketFeesPage from './pages/market/MarketFeesPage';
-import MarketReviewsPage from './pages/market/MarketReviewsPage';
-import BidEditor from './pages/market/tenders/BidEditor';
-import MyBidsPage from './pages/market/tenders/MyBidsPage';
-import MyTendersPage from './pages/market/tenders/MyTendersPage';
-import NewTenderPage from './pages/market/tenders/NewTenderPage';
-import TenderPage from './pages/market/tenders/TenderPage';
-import TendersPage from './pages/market/tenders/TendersPage';
 import DeletedMetasPage from './pages/metas/DeletedMetasPage';
 import MetasHomePage from './pages/metas/MetasHomePage';
 import LandingPage from './pages/LandingPage';
@@ -92,7 +75,7 @@ export default function App() {
         <Route path="/gl/:id" element={<GlJournalPage />} />
       </Route>
       {/* Built-in pages (screen metas): each shows inside the meta app whose menu holds it (Meta
-          studio, User management, Tender market), or the main shell when none does (a builder on
+          studio, User management), or the main shell when none does (a builder on
           Metas). The frame stays mounted while moving between them. */}
       <Route element={<ProtectedRoute><ScreenApp /></ProtectedRoute>}>
         <Route path="/metas" element={<BuilderRoute><MetasPage key="all" /></BuilderRoute>} />
@@ -125,28 +108,8 @@ export default function App() {
         <Route path="/admin/roles" element={<AdminRoute><AdminRolesPage /></AdminRoute>} />
         <Route path="/admin/invites" element={<AdminRoute><MultiOnlyRoute><AdminInvitesPage /></MultiOnlyRoute></AdminRoute>} />
         <Route path="/admin/languages" element={<AdminRoute><AdminLanguagesPage /></AdminRoute>} />
-        <Route path="/admin/integrations" element={<AdminRoute><AdminIntegrationsPage /></AdminRoute>} />
-        <Route path="/admin/bank" element={<AdminRoute><AdminBankPage /></AdminRoute>} />
         <Route path="/admin/exchange-rates" element={<AdminRoute><AdminExchangeRatesPage /></AdminRoute>} />
         <Route path="/admin/roles/:id" element={<AdminRoute><RoleWorkspacePage /></AdminRoute>} />
-        <Route path="/admin/market-reviews" element={<AdminRoute><MarketReviewsPage /></AdminRoute>} />
-        <Route path="/admin/market-disputes" element={<AdminRoute><MarketDisputesPage /></AdminRoute>} />
-        <Route path="/admin/market-fees" element={<AdminRoute><MarketFeesPage /></AdminRoute>} />
-        <Route path="/market/account" element={<MarketAccountPage />} />
-        <Route path="/market/companies/:id" element={<CompanyPage />} />
-        <Route path="/market/approve/:token" element={<ApprovePage />} />
-        <Route path="/market/join/:token" element={<JoinPage />} />
-        <Route path="/market/contracts" element={<ContractsPage />} />
-        <Route path="/market/contracts/new" element={<NewContractPage />} />
-        <Route path="/market/contracts/:id" element={<ContractPage />} />
-        <Route path="/market/payments" element={<PaymentsPage />} />
-        <Route path="/market/tenders" element={<TendersPage />} />
-        <Route path="/market/tenders/mine" element={<MyTendersPage />} />
-        <Route path="/market/tenders/new" element={<NewTenderPage />} />
-        <Route path="/market/tenders/:id" element={<TenderPage />} />
-        <Route path="/market/tenders/:id/edit" element={<NewTenderPage />} />
-        <Route path="/market/tenders/:id/bid" element={<BidEditor />} />
-        <Route path="/market/bids" element={<MyBidsPage />} />
       </Route>
       <Route path="/studio" element={<BuilderRoute feature="studio"><StudioPage /></BuilderRoute>} />
       <Route path="/studio/:id" element={<BuilderRoute feature="studio"><StudioPage /></BuilderRoute>} />

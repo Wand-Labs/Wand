@@ -19,7 +19,6 @@ import { AssistantThread, useAssistantChat } from '../assistant/AssistantChat';
 import { panelPlace, useChatPosition } from './useChatPosition';
 import { t } from '@/i18n';
 import { EmptyArt } from '../EmptyArt';
-import { WhatsAppTemplateModal } from './WhatsAppTemplateModal';
 
 import { SkeletonRow } from '@/components/Skeletons';
 type View = { kind: 'list' } | { kind: 'chat' } | { kind: 'group'; addTo?: ChatSummary } | { kind: 'assistant' };
@@ -510,7 +509,6 @@ export function Conversation({
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
   const [mode, setMode] = useState<'view' | 'rename' | 'leave'>('view');
-  const [templateOpen, setTemplateOpen] = useState(false);
   const [name, setName] = useState('');
   const [error, setError] = useState<string | null>(null);
   const scroller = useRef<HTMLDivElement>(null);
@@ -688,16 +686,8 @@ export function Conversation({
           <p className="min-w-0 flex-1 text-sm text-tertiary">
             {social?.platform === 'viber'
               ? t('This conversation can’t be answered now: its connection is switched off.')
-              : social?.platform === 'whatsapp'
-                ? t('More than 24 hours have passed since they last wrote. Only an approved template can be sent now.')
-                : t('More than 24 hours have passed since they last wrote. You can answer when they write again.')}
+              : t('More than 24 hours have passed since they last wrote. You can answer when they write again.')}
           </p>
-          {social?.platform === 'whatsapp' && (
-            <Button size="xs" color="secondary" iconLeading={Send01} onPress={() => setTemplateOpen(true)}>
-              {t('Send template')}
-            </Button>
-          )}
-          {templateOpen && chat && social && <WhatsAppTemplateModal chatId={chat.id} integrationId={social.integration_id} onClose={() => setTemplateOpen(false)} onSent={() => (atBottom.current = true)} />}
         </div>
       ) : (
       <form onSubmit={submit} className="flex shrink-0 items-end gap-2 border-t border-secondary px-3 py-2.5">

@@ -28,15 +28,6 @@ const SCREENS: Record<Screen, { src: string; alt: string; caption: string }> = {
   },
 };
 
-/** What Wand Studio connects to, each with the services it works with. */
-const CONNECTIONS = [
-  { name: 'Banks', detail: 'Khan Bank, Golomt and TDB statements read every morning. Any other bank by statement file.' },
-  { name: 'Payments', detail: 'QPay, Golomt cards and SocialPay, and MonPay, taken from any form.' },
-  { name: 'E-barimt', detail: 'VAT receipts issued from the record, with the QR to print.' },
-  { name: 'Text messages', detail: 'Unitel, Mobicom, Skytel, G-Mobile and ONDO, each through its own operator.' },
-  { name: 'Customer messages', detail: 'Facebook, Instagram, WhatsApp and Viber, answered from one inbox.' },
-];
-
 /**
  * The public front page for signed-out visitors at /: what Wand Studio is, shown in real screens
  * of the app, and the way in (create an account, or sign in). In the app's own tokens, so a
@@ -140,23 +131,6 @@ export default function LandingPage() {
             <img key={screen} src={shown.src} alt={t(shown.alt)} width={1440} height={900} loading="lazy" />
             <figcaption className="landing-caption">{t(shown.caption)}</figcaption>
           </figure>
-        </section>
-
-        {/* Rows: what it connects to, by what a company does with it. */}
-        <section className="landing-band bg-secondary" aria-labelledby="landing-connections">
-          <div className="landing-container landing-rows-grid">
-            <h2 id="landing-connections" className="landing-section-head font-semibold text-primary">
-              {t('Works with Mongolian money and messages')}
-            </h2>
-            <dl className="landing-rows">
-              {CONNECTIONS.map((c) => (
-                <div key={c.name} className="landing-row">
-                  <dt className="text-xl font-semibold text-primary">{t(c.name)}</dt>
-                  <dd className="text-lg text-tertiary">{t(c.detail)}</dd>
-                </div>
-              ))}
-            </dl>
-          </div>
         </section>
 
         {/* Split: the exchange rates screen beside its line. */}

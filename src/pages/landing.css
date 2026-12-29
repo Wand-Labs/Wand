@@ -131,36 +131,9 @@
   gap: var(--gap-columns);
 }
 
-/* A change of paper: the connections and the close. */
+/* A change of paper: the close. */
 .landing-band {
   padding-block: var(--section-gap-s);
-}
-
-.landing-rows-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 4fr) minmax(0, 8fr);
-  gap: var(--space-3xl);
-  align-items: start;
-}
-
-.landing-rows {
-  margin: 0;
-}
-
-.landing-row {
-  display: grid;
-  grid-template-columns: minmax(0, 3fr) minmax(0, 5fr);
-  gap: var(--gap-columns);
-  padding-block: var(--space-xl);
-  border-top: 1px solid var(--color-border-primary);
-}
-
-.landing-row:last-child {
-  border-bottom: 1px solid var(--color-border-primary);
-}
-
-.landing-row dd {
-  margin: 0;
 }
 
 .landing-split {
@@ -212,8 +185,6 @@
 @media (max-width: 60rem) {
   .landing-hero,
   .landing-split-head,
-  .landing-rows-grid,
-  .landing-row,
   .landing-split,
   .landing-close-grid {
     grid-template-columns: minmax(0, 1fr);
@@ -223,11 +194,6 @@
     min-height: 0;
     gap: var(--space-xl);
     padding-block: var(--space-2xl) var(--space-3xl);
-  }
-
-  .landing-row {
-    gap: var(--space-sm);
-    padding-block: var(--space-lg);
   }
 
   /* Text before its picture when stacked. */
