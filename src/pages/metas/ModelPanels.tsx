@@ -11,7 +11,7 @@ import { t } from '@/i18n';
 import { optionsOf, useGridWorkflow, useMetaDef } from '../../render/definitions';
 import { FilterField } from '../../render/GridFilters';
 import { statusColumn } from '../../render/GridView';
-import { MODEL_VIEWS, modelTabsOf, modelViewsOf, type ModelTab, type ModelViewId } from '../../render/ModelView';
+import { MODEL_VIEWS, modelTabsOf, modelViewsOf, viewsFor, type ModelTab, type ModelViewId } from '../../render/ModelView';
 import { OPENABLE } from '../studio/tree';
 import { ChartDesigner } from './ChartDesigner';
 import { DocumentDesigner } from './DocumentDesigner';
@@ -173,7 +173,7 @@ const VIEW_HINTS: Record<ModelViewId, string> = {
   chart: 'Its records counted or added up as columns, a line, a pie… It follows the grid’s search and filters.',
 };
 
-/** Which screens a model's records show as besides the table (json_config.views), and each one's fields. */
+/** Which screens a model's (or datagrid's: only a chart) records show as besides the table (json_config.views), and each one's fields. */
 export function ModelViewsPanel({ meta, options }: { meta: Meta; options: MetaOption[] }) {
   const [on, setOn] = useState<string[]>(() => modelViewsOf(meta).map((v) => v.id));
   const [first, setFirst] = useState(typeof meta.json_config?.open_view === 'string' ? meta.json_config.open_view : '');
@@ -211,7 +211,7 @@ export function ModelViewsPanel({ meta, options }: { meta: Meta; options: MetaOp
           </div>
         )}
         <div className="divide-y divide-secondary">
-          {MODEL_VIEWS.map((v) => (
+          {viewsFor(meta).map((v) => (
             <SettingRow key={v.id} title={t(v.label)} hint={t(VIEW_HINTS[v.id])}>
               <Toggle aria-label={t(v.label)} isSelected={on.includes(v.id)} onChange={(yes) => setOn((all) => (yes ? [...all, v.id] : all.filter((x) => x !== v.id)))} />
             </SettingRow>

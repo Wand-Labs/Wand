@@ -29,8 +29,10 @@ export const MODEL_VIEWS: { id: ModelViewId; label: string }[] = [
 /** The chart is none of these: it takes the rows' place in the grid, whose search and filters it follows. */
 const SCREENS: Record<Exclude<ModelViewId, 'chart'>, FC<{ def: MetaDef; scope?: Filters; initialFilters?: Filters }>> = { calendar: CalendarView, gantt: GanttView, map: MapView };
 
-/** The views switched on for a model (json_config.views). */
-export const modelViewsOf = (meta: Meta) => MODEL_VIEWS.filter((v) => Array.isArray(meta.json_config?.views) && (meta.json_config.views as unknown[]).includes(v.id));
+/** The views a meta can have switched on: a datagrid the chart, as calendars, timelines and maps are metas of their own. */
+export const viewsFor = (meta: Meta) => (meta.type?.code === 'model' ? MODEL_VIEWS : MODEL_VIEWS.filter((v) => v.id === 'chart'));
+/** The views switched on for a model or datagrid (json_config.views). */
+export const modelViewsOf = (meta: Meta) => viewsFor(meta).filter((v) => Array.isArray(meta.json_config?.views) && (meta.json_config.views as unknown[]).includes(v.id));
 
 /** A model's tab (json_config.tabs): another meta (meta_id), or its own records, as one view or all; fixed: the values it is kept to. */
 export interface ModelTab {
@@ -50,7 +52,7 @@ interface Props {
 }
 
 /**
- * A model's records as its table, or as the calendar, timeline, map or chart switched on for it, with a
+ * A model's or datagrid's records as its table, or as the calendar, timeline, map or chart switched on for it, with a
  * switch between them; each person keeps the one they picked last, first json_config.open_view.
  * only: just this view, without the switch (a tab made for it).
  */

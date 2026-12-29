@@ -8,7 +8,6 @@ import { MapView } from './MapView';
 import { ChartCard, DashboardView } from './DashboardView';
 import { FormView } from './FormView';
 import { GanttView } from './GanttView';
-import { GridView } from './GridView';
 import { ImportView } from './ImportView';
 import { PageView, WidgetMetaView } from './PageView';
 import { ReportView } from './ReportView';
@@ -22,7 +21,7 @@ import { ThemeView } from './ThemeView';
 import { MenuStylePreview, menuSettingsOf } from '../pages/metas/MenuStyleDesigner';
 import { appImageUrl } from '../lib/appImageApi';
 import { useAuth } from '../auth/AuthContext';
-import { ModelScreen } from './ModelView';
+import { ModelScreen, ModelView } from './ModelView';
 import { TabSet } from './TabSet';
 import { t } from '@/i18n';
 
@@ -54,7 +53,7 @@ export function MetaView({ metaId, depth = 0, preset: given, fill }: { metaId: n
       if (linked && isModelWorkspace(def)) return <WorkspaceView def={def} recordId={linked} single />;
       return <ModelScreen def={def} scope={preset?.fixed} initialFilters={preset?.filters} fill={fill} depth={depth} />;
     case 'datagrid':
-      return <GridView def={def} scope={preset?.fixed} initialFilters={preset?.filters} fill={fill} />;
+      return <ModelView def={def} scope={preset?.fixed} initialFilters={preset?.filters} fill={fill} />;
     case 'form':
       return <FormView metaId={def.meta.id} recordId={linked} defaults={preset?.defaults} fixed={preset?.fixed} />;
     case 'calendar':

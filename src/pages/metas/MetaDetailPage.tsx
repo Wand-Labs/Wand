@@ -401,6 +401,7 @@ function sectionsFor(
     add('filters', 'Filters', <GridFilterLayoutPanel meta={meta} />);
     add('layout', 'Layout', <GridColumnsPanel meta={meta} />);
     add('styles', 'Styles', <GridStylesPanel meta={meta} />);
+    if (code === 'datagrid') add('views', 'Views', <ModelViewsPanel meta={meta} options={options} />);
     if (code === 'datagrid') add('widget_views', 'Widget views', <GridWidgetViewsPanel meta={meta} />);
   }
   if (code === 'gantt') add('timeline', 'Timeline', <GanttFieldsPanel meta={meta} />);

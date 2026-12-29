@@ -111,6 +111,7 @@ export const chartApi = {
     // An emptied filter is sent too: it drops the chart's default.
     api<ChartData>(`/metas/${metaId}/chart${[queryString({ ...records }).slice(1), ...Object.entries(filters).map(([c, v]) => `chart[${encodeURIComponent(c)}]=${encodeURIComponent(v)}`)].filter(Boolean).reduce((q, part) => `${q}${q ? '&' : '?'}${part}`, '')}`),
   preview: (metaId: number, config: ChartConfig, r: DateRange = {}) =>
-    api<ChartData>(`/metas/${metaId}/chart/preview`, { method: 'POST', body: JSON.stringify({ config, ...r }) }),
+    // The preview tells what is still missing itself.
+    api<ChartData>(`/metas/${metaId}/chart/preview`, { method: 'POST', body: JSON.stringify({ config, ...r }), notify: false }),
   columns: (metaId: number) => api<ChartColumn[]>(`/metas/${metaId}/columns`),
 };

@@ -174,7 +174,7 @@ export function DateRangePresets({ value, onChange }: { value: Preset; onChange:
 /**
  * One chart in a card: its title, the chart, and a switch to see the numbers as a table.
  * preview draws an unsaved config instead (the builder); actions go in the card's corner.
- * records: a model's own chart (json_config.view_chart), of the records these leave.
+ * records: a model's or datagrid's own chart (json_config.view_chart), of the records these leave.
  */
 export function ChartCard({
   metaId,
@@ -215,8 +215,8 @@ export function ChartCard({
   const filtersKey = JSON.stringify(filterValues);
   const sharedKey = shared ? JSON.stringify(shared) : '';
   const recordsKey = records ? JSON.stringify(records) : '';
-  // A model keeps its chart's settings apart from its grid's.
-  const config = (def?.meta.type?.code === 'model' ? def.meta.json_config?.view_chart : def?.meta.json_config) as ChartConfig | null | undefined;
+  // A model or datagrid keeps its chart's settings apart from its grid's.
+  const config = (def?.meta.type?.code === 'chart' ? def.meta.json_config : def?.meta.json_config?.view_chart) as ChartConfig | null | undefined;
 
   useEffect(() => {
     let live = true;

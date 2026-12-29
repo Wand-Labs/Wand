@@ -18,7 +18,7 @@ import { useMetaDef, visibleParams } from '../../render/definitions';
 import { t, tLabels } from '@/i18n';
 import { SaveButton } from '@/components/SaveButton';
 import { NarrowSettings } from './SettingRow';
-import { saveView, viewConfigOf } from './MetaSettings';
+import { saveConfig } from './MetaSettings';
 import { usePendingSave } from './PendingSaves';
 
 import { SkeletonChart } from '@/components/Skeletons';
@@ -63,9 +63,9 @@ const kindLabel = { number: 'number', date: 'date', text: 'text', boolean: 'yes/
 /** In a narrow side panel (NarrowSettings): only the settings, in one column, saved as they change, without the preview. */
 export function ChartDesigner({ meta, options, onSaved }: { meta: Meta; options: MetaOption[]; onSaved?: () => void }) {
   const narrow = useContext(NarrowSettings);
-  // A model's own chart, kept in json_config.view_chart.
-  const own = meta.type?.code === 'model';
-  const [config, setConfig] = useState<ChartConfig>(() => ({ type: 'column', measures: [{ agg: 'count' }], ...(viewConfigOf(meta, 'chart') as ChartConfig) }));
+  // A model's or datagrid's own chart, kept in json_config.view_chart.
+  const own = meta.type?.code !== 'chart';
+  const [config, setConfig] = useState<ChartConfig>(() => ({ type: 'column', measures: [{ agg: 'count' }], ...((meta.type?.code === 'chart' ? meta.json_config : meta.json_config?.view_chart) as ChartConfig | null | undefined) }));
   const [saved, setSaved] = useState(() => JSON.stringify(config));
   const [columns, setColumns] = useState<ChartColumn[] | null>(null);
   const [columnsError, setColumnsError] = useState<string | null>(null);
@@ -96,7 +96,7 @@ export function ChartDesigner({ meta, options, onSaved }: { meta: Meta; options:
     setSaving(true);
     setError(null);
     try {
-      if (own) await saveView(meta, 'chart', config as Record<string, unknown>);
+      if (own) await saveConfig(meta.id, { view_chart: config });
       else await metaApi.update(meta.id, { json_config: config as Record<string, unknown> });
       setSaved(JSON.stringify(config));
       onSaved?.();
