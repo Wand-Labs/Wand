@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import type { MetaParam } from '../lib/metaApi';
 import type { WfmStatus } from '../lib/workflowApi';
+import { fillTokens } from '../lib/sessionApi';
 import { ComboField } from '../components/ComboField';
 import { DatePicker } from '../components/DatePicker';
 import { Button } from '@/components/base/buttons/button';
@@ -12,6 +13,18 @@ import { t } from '@/i18n';
 import { cx } from '@/utils/cx';
 
 export type Filters = Record<string, string>;
+
+/** What a grid's filters start at: each one's default_value, its {today}, {user_id} and session values filled. */
+export function defaultFilters(params: MetaParam[]): Filters {
+  return Object.fromEntries(
+    params.flatMap((p) => {
+      const value = fillTokens(p.default_value).trim();
+      if (!value) return [];
+      // The yes/no filter picks 1 or 0.
+      return [[p.field_path, p.data_type === 'boolean' ? (/^(1|true|yes)$/i.test(value) ? '1' : '0') : value]];
+    }),
+  );
+}
 
 /**
  * The filter panel of a grid, statement, calendar or gantt: one field per param marked

@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { ChevronDown } from '@untitledui/icons';
 import { useFilter } from 'react-aria';
-import { Button as AriaButton, ComboBox, Group, Input, ListBox } from 'react-aria-components';
+import { Button as AriaButton, Collection, ComboBox, Group, Header, Input, ListBox, ListBoxSection } from 'react-aria-components';
 import { HintText } from '@/components/base/input/hint-text';
 import { floatVars } from '@/components/base/input/input';
 import { Label } from '@/components/base/input/label';
@@ -14,6 +14,31 @@ import { t } from '@/i18n';
 export interface ComboOption {
   id: string;
   label: string;
+  /** Options with the same group sit together under it as a heading. */
+  group?: string;
+}
+
+/** A heading in the list, with its options. */
+interface ComboSection {
+  id: string;
+  label: string;
+  options: ComboOption[];
+}
+
+/** The options as the list shows them: those with a group under its heading, where the first of them was. */
+function inSections(items: ComboOption[]): (ComboOption | ComboSection)[] {
+  const sections = new Map<string, ComboSection>();
+  return items.flatMap((item) => {
+    if (!item.group) return [item];
+    const section = sections.get(item.group);
+    if (section) {
+      section.options.push(item);
+      return [];
+    }
+    const made = { id: `group:${item.group}`, label: item.group, options: [item] };
+    sections.set(item.group, made);
+    return [made];
+  });
 }
 
 /**
@@ -73,12 +98,13 @@ export function ComboField({
     () => (onSearch || showAll || !text || text === selectedLabel ? items : items.filter((i) => contains(i.label, text))),
     [items, onSearch, showAll, text, selectedLabel, contains],
   );
+  const rows = useMemo(() => inSections(shown), [shown]);
 
   return (
     <SelectContext.Provider value={{ size }}>
       <ComboBox
         aria-label={ariaLabel}
-        items={shown}
+        items={rows}
         selectedKey={value || null}
         onSelectionChange={(key) => key !== null && onChange(String(key))}
         onInputChange={(next) => {
@@ -151,7 +177,16 @@ export function ComboField({
             className="outline-hidden"
             renderEmptyState={() => <p className="px-3 py-2 text-sm text-tertiary">{isLoading ? t('Loading…') : t('No matches')}</p>}
           >
-            {(item: ComboOption) => <SelectItem id={item.id} label={item.label} />}
+            {(row: ComboOption | ComboSection) =>
+              'options' in row ? (
+                <ListBoxSection id={row.id} className="not-first:mt-2">
+                  <Header className="px-3 py-1.5 text-xs font-semibold text-tertiary">{row.label}</Header>
+                  <Collection items={row.options}>{(item) => <SelectItem id={item.id} label={item.label} />}</Collection>
+                </ListBoxSection>
+              ) : (
+                <SelectItem id={row.id} label={row.label} />
+              )
+            }
           </ListBox>
         </Popover>
       </ComboBox>

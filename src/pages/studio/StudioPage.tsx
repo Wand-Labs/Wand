@@ -1055,6 +1055,7 @@ export default function StudioPage() {
                   targets={targets}
                   self={screen ? targetValue(screen.id, screen.id ? undefined : screen.key) : String(doc.app.id)}
                   onChange={(patch: ParamValues) => setNodes(updateNode(nodes, current.key, (n) => (n.kind === 'param' ? { ...n, values: { ...n.values, ...patch } } : n)), `${current.key}-${Object.keys(patch).join()}`)}
+                  siblings={nodes.flatMap((n) => (n.kind === 'param' && n.key !== current.key ? [n.values] : []))}
                   onRef={(value) => setTarget(current.key, value)}
                   onCreate={screen ? () => createLinked(current.key) : undefined}
                   onOpen={canOpen(current) ? () => openScreen(targetOf(current)) : undefined}

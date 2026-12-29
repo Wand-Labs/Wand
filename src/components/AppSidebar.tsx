@@ -517,33 +517,35 @@ export function AppSidebar({
         {foldable && full(true, collapsed && !folding)}
         {rail(false, !collapsed && !folding, folding ? (aim ? 'in' : growing ? 'out' : 'still') : undefined)}
         {/* Folds or unfolds the menu: a round button on its outer edge, level with the gap under the logo
-            until it is dragged up or down the edge. */}
+            until it is dragged up or down the edge. It shows while the pointer is on that edge, on
+            keyboard focus, and always on touch screens, which have no hover. */}
         {foldable && (
-          <div
-            onPointerDownCapture={toggleButton.onPointerDown}
-            // Centred on the menu's own edge, inside the column's padding (floating, inset).
-            style={{ [onRight ? 'left' : 'right']: look.gap - 12, top: toggleButton.top }}
-            className="absolute z-10 cursor-grab touch-none active:cursor-grabbing"
-          >
-            <Tooltip title={collapsed ? t('Expand menu') : t('Collapse menu')} placement={onRight ? 'left' : 'right'}>
-              <TooltipTrigger
-                aria-label={collapsed ? t('Expand menu') : t('Collapse menu')}
-                onPress={() => {
-                  if (!toggleButton.wasDrag()) toggle(!collapsed);
-                }}
-                className="flex size-6 cursor-[inherit] items-center justify-center rounded-full bg-primary text-fg-quaternary shadow-xs ring-1 ring-secondary outline-focus-ring transition duration-100 ease-linear hover:text-fg-quaternary_hover focus-visible:outline-2"
-              >
-                {/* One pair of arrows that turns round as the menu folds or unfolds. */}
-                <motion.span
-                  className="flex"
-                  initial={false}
-                  animate={{ rotate: aim ? 180 : 0 }}
-                  transition={reducedMotion ? { duration: 0 } : { duration: FOLD_MS / 1000, ease: [0.2, 0.8, 0.2, 1] }}
+          <div className="group/edge absolute inset-y-0 z-10 w-3" style={{ [onRight ? 'left' : 'right']: look.gap - 6 }}>
+            <div
+              onPointerDownCapture={toggleButton.onPointerDown}
+              style={{ top: toggleButton.top }}
+              className="absolute -left-1.5 cursor-grab touch-none opacity-0 transition-opacity duration-100 ease-linear group-hover/edge:opacity-100 active:cursor-grabbing active:opacity-100 has-focus-visible:opacity-100 [@media(hover:none)]:opacity-100"
+            >
+              <Tooltip title={collapsed ? t('Expand menu') : t('Collapse menu')} placement={onRight ? 'left' : 'right'}>
+                <TooltipTrigger
+                  aria-label={collapsed ? t('Expand menu') : t('Collapse menu')}
+                  onPress={() => {
+                    if (!toggleButton.wasDrag()) toggle(!collapsed);
+                  }}
+                  className="flex size-6 cursor-[inherit] items-center justify-center rounded-full bg-primary text-fg-quaternary shadow-xs ring-1 ring-secondary outline-focus-ring transition duration-100 ease-linear hover:text-fg-quaternary_hover focus-visible:outline-2"
                 >
-                  <FoldIcon className="size-3.5" />
-                </motion.span>
-              </TooltipTrigger>
-            </Tooltip>
+                  {/* One pair of arrows that turns round as the menu folds or unfolds. */}
+                  <motion.span
+                    className="flex"
+                    initial={false}
+                    animate={{ rotate: aim ? 180 : 0 }}
+                    transition={reducedMotion ? { duration: 0 } : { duration: FOLD_MS / 1000, ease: [0.2, 0.8, 0.2, 1] }}
+                  >
+                    <FoldIcon className="size-3.5" />
+                  </motion.span>
+                </TooltipTrigger>
+              </Tooltip>
+            </div>
           </div>
         )}
       </div>

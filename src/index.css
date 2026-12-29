@@ -132,9 +132,10 @@ body::-webkit-scrollbar-track {
 .grid-controls :is(button, .group\/input):not(:focus-within) {
   --tw-ring-color: transparent;
 }
-/* Its up-and-down scrollbar starts under the sticky header row (GridView sets --head-height). */
+/* Its up-and-down scrollbar starts under the sticky header row and ends above the sticky footer row (GridView sets --head-height and --foot-height). */
 .grid-scroll > *::-webkit-scrollbar-track:vertical {
   margin-top: var(--head-height, 0px);
+  margin-bottom: max(var(--foot-height, 0px), 10px);
 }
 *::-webkit-scrollbar-track {
   background: transparent;

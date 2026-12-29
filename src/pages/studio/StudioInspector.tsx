@@ -4,6 +4,7 @@ import { CodeEditor } from '@/components/CodeEditor';
 import { ArrowRight, LinkExternal01, Plus } from '@untitledui/icons';
 import { ComboField } from '../../components/ComboField';
 import { AutonumberEditor } from '../metas/AutonumberEditor';
+import { LookupValueSelect } from '../metas/LookupValueSelect';
 import { FormulaInput, GroupInput, GROUP_TYPES, NOT_CALCULATED, renderTypeChoices } from '../metas/MetaParamsPanel';
 import type { ActionKind } from '../../lib/metaApi';
 import { cx } from '@/utils/cx';
@@ -358,9 +359,25 @@ export function ParamInspector({
       {isGridLike(mode) && (
         <Section title={t('Column')}>
           <Toggle end label={t('Shown')} isSelected={v.is_show !== false} onChange={(is_show) => onChange({ is_show })} />
-          <Toggle end label={t('Filter by it')} isSelected={!!v.is_criteria} onChange={(is_criteria) => onChange({ is_criteria })} />
+          {mode === 'datagrid' && <LookupValueSelect size="sm" fields={siblings ?? []} value={v.column_path ?? ''} onChange={onChange} />}
+          {!v.column_path && <Toggle end label={t('Filter by it')} isSelected={!!v.is_criteria} onChange={(is_criteria) => onChange({ is_criteria })} />}
           {v.is_criteria && (
             <Toggle end label={t('Required filter')} tooltip={t('No records show until it has a value.')} isSelected={!!v.is_mandatory_criteria} onChange={(is_mandatory_criteria) => onChange({ is_mandatory_criteria })} />
+          )}
+          {mode === 'datagrid' && v.is_criteria && (
+            <Toggle
+              end
+              label={t('Hide the filter')}
+              tooltip={t("The filter always holds at its default value and isn't shown to people. It is not a permission: use roles to keep records private.")}
+              isSelected={config.filter_hidden === true}
+              onChange={(on) => {
+                const { filter_hidden: _, ...rest } = config;
+                onChange({ json_config: on ? { ...rest, filter_hidden: true } : Object.keys(rest).length ? rest : null });
+              }}
+            />
+          )}
+          {mode === 'datagrid' && v.is_criteria && (
+            <Input label={t('Default value')} size="sm" value={v.default_value ?? ''} onChange={(d) => onChange({ default_value: d || null })} tooltip={t("What the filter starts at when the grid opens; people can change or clear it. {today}, {user_id} and session values work here; a lookup takes the record's id, yes/no takes 1 or 0.")} />
           )}
           <Toggle end label={t('Names the record')} tooltip={t('Shown for it in lookups.')} isSelected={!!v.is_label} onChange={(is_label) => onChange({ is_label })} />
           <Toggle end label={t('Primary key')} tooltip={t('Identifies each record.')} isSelected={!!v.is_primary} onChange={(is_primary) => onChange({ is_primary })} />
@@ -417,9 +434,6 @@ export function ParamInspector({
             labelTooltip={t('Draws it differently from its data type.')}
           />
           {mode === 'datagrid' && <IconPicker label={t('Icon')} size="sm" icons={MENU_ICONS} value={v.icon_cls} onChange={(icon_cls) => onChange({ icon_cls })} />}
-          {mode === 'datagrid' && (
-            <Input label={t('Default value')} size="sm" value={v.default_value ?? ''} onChange={(d) => onChange({ default_value: d || null })} tooltip={t('{today}, {user_id} and session values work here.')} />
-          )}
         </Section>
       )}
 

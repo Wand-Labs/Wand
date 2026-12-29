@@ -144,13 +144,16 @@ function DetailsCard() {
   const { user, updateUser } = useAuth();
   const [name, setName] = useState(user?.name ?? '');
   const [email, setEmail] = useState(user?.email ?? '');
+  const [password, setPassword] = useState('');
+  const newEmail = email !== user?.email;
   const save = useSave();
-  const changed = name !== user?.name || email !== user?.email;
+  const changed = name !== user?.name || newEmail;
 
   function onSubmit(e: FormEvent) {
     e.preventDefault();
     save.run(async () => {
-      updateUser(await api<User>('/user', { method: 'PUT', body: JSON.stringify({ name, email }) }));
+      updateUser(await api<User>('/user', { method: 'PUT', body: JSON.stringify({ name, email, ...(newEmail && { current_password: password }) }) }));
+      setPassword('');
     });
   }
 
@@ -205,6 +208,21 @@ function DetailsCard() {
               autoComplete="email"
             />
           </SettingRow>
+          {newEmail && (
+            <SettingRow title={t("Current password")} hint={t("Needed to change your email.")}>
+              <Input
+                aria-label={t("Current password")}
+                size="sm"
+                type="password"
+                isRequired
+                value={password}
+                onChange={setPassword}
+                isInvalid={!!save.fe('current_password')}
+                hint={save.fe('current_password')}
+                autoComplete="current-password"
+              />
+            </SettingRow>
+          )}
         </div>
       </Panel>
     </form>

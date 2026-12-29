@@ -655,6 +655,7 @@
   "Currency sign": "Валютын тэмдэг",
   "Current": "Одоогийн",
   "Current password": "Одоогийн нууц үг",
+  "Needed to change your email.": "Имэйлээ солиход шаардлагатай.",
   "Custom": "Өөрийн",
   "Custom (cron expression)": "Өөрийн (cron илэрхийлэл)",
   "Customer list": "Харилцагчдын жагсаалт",
@@ -4416,13 +4417,12 @@
   "Search an address, or 47.918873, 106.917701": "Хаяг хайх, эсвэл 47.918873, 106.917701",
   "Map in a popup": "Газрын зураг цонхонд",
   "The form shows the address box with a pin button that opens the map, instead of the map under it.": "Маягт хаягийн талбар, газрын зураг нээх товчтой харагдана; доор нь газрын зураг гарахгүй.",
-  "Sub {n}": "Дэд {n}",
-  "Debit": "Дебет",
   "Credit": "Кредит",
-  "Balanced": "Тэнцсэн",
-  "Difference {amount}": "Зөрүү {amount}",
-  "The journal lines could not be worked out.": "Журналын мөрийг тооцож чадсангүй.",
-  "Recalculate": "Дахин тооцох",
-  "The journal could not be loaded.": "Журналыг ачаалж чадсангүй.",
-  "The record's journal entry. Set Ref meta to a get meta: it gets the form's values as :params (e.g. :id, :debit_amount) and returns one row per journal line with account_id, debit_amount, credit_amount, customer_id, sub_number, description. The lines show under the form, can be changed, and save with the record as its gl_book entry. One per form; no table column needed.": "Бичлэгийн журналын бичилт. Ref meta-д get мета сонгоно: маягтын утгуудыг :params болгон авч (жишээ нь :id, :debit_amount), журналын мөр бүрт нэг мөр буцаана: account_id, debit_amount, credit_amount, customer_id, sub_number, description. Мөрүүд маягтын доор гарч, засагдаж болно, бичлэгтэй хамт gl_book бичилт болж хадгалагдана. Маягтад нэг л байна; хүснэгтийн багана хэрэггүй."
+  "Value from a lookup": "Лавлахаас авах утга",
+  "Shows another value of the record a lookup column points at, e.g. the phone of the picked supplier. It is only shown: it cannot be sorted, filtered or totalled.": "Лавлах баганын заасан бичлэгийн өөр утгыг харуулна, ж.нь сонгосон нийлүүлэгчийн утас. Зөвхөн харуулна: эрэмбэлэх, шүүх, нийлбэр бодох боломжгүй.",
+  "Add a lookup column to this grid first.": "Эхлээд энэ хүснэгтэд лавлах багана нэмнэ үү.",
+  "None: the column's own value": "Байхгүй: баганын өөрийн утга",
+  "What the filter starts at when the grid opens; people can change or clear it. {today}, {user_id} and session values work here; a lookup takes the record's id, yes/no takes 1 or 0.": "Хүснэгт нээгдэхэд шүүлтүүрийн эхлэх утга; хүмүүс өөрчилж, цэвэрлэж болно. {today}, {user_id} болон сессийн утга ажиллана; лавлах бол бичлэгийн id, тийм/үгүй бол 1 эсвэл 0.",
+  "Hide the filter": "Шүүлтүүрийг нуух",
+  "The filter always holds at its default value and isn't shown to people. It is not a permission: use roles to keep records private.": "Шүүлтүүр үргэлж анхдагч утгаараа үйлчилж, хүмүүст харагдахгүй. Энэ нь эрх биш: бичлэгийг нууцлахдаа эрхийн тохиргоо ашиглана уу."
 }

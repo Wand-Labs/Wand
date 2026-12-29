@@ -124,8 +124,12 @@ export function Cell({ param, value, lookup }: { param: MetaParam; value: unknow
   }
 }
 
-/** A grid column's value; a lookup column shows the looked-up record's label. */
-export function ColumnValue({ param, value }: { param: MetaParam; value: unknown }) {
+/**
+ * A grid column's value; a lookup column shows the looked-up record's label. label: the one that
+ * came with the row (its _labels; null: no such record); undefined: it is asked for.
+ */
+export function ColumnValue({ param, value, label }: { param: MetaParam; value: unknown; label?: unknown }) {
+  if (label !== undefined) return <Cell param={param} value={value} lookup={new Map(label === null ? [] : [[String(value), String(label)]])} />;
   return param.is_select && param.ref_meta_id ? <LookupValue param={param} value={value} /> : <Cell param={param} value={value} />;
 }
 

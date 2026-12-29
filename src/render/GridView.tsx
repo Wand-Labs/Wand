@@ -53,7 +53,7 @@ import {
 } from "@untitledui/icons";
 import { Button as AriaButton, Dialog, DialogTrigger, Popover } from "react-aria-components";
 import { createPortal } from "react-dom";
-import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { useLocation, useSearchParams } from "react-router-dom";
 import { isRunPathOf } from "../lib/appLink";
 import { useAuth } from "../auth/AuthContext";
 import { actionFits } from "./actionWhen";
@@ -86,7 +86,7 @@ import { ColumnValue, formatNumber } from "./Cell";
 import { cx } from "@/utils/cx";
 import { morphFrom } from "@/lib/morph";
 import { FormView, type Consolidating } from "./FormView";
-import { GridFilters, type Filters } from "./GridFilters";
+import { defaultFilters, GridFilters, type Filters } from "./GridFilters";
 import { FilterIcon, type FilterIconHandle } from "../components/animated-icons/FilterIcon";
 import { GridSidebar, readFiltersFolded, saveFiltersFolded } from "./GridSidebar";
 import { ImportView } from "./ImportView";
@@ -100,6 +100,7 @@ import {
   useActions,
   useGridWorkflow,
   useMetaDef,
+  isLookupValue,
   visibleParams,
   type MetaDef,
 } from "./definitions";
@@ -260,15 +261,23 @@ function useFrozenOffsets(count: number, deps: unknown[]) {
     observer.observe(view);
     return () => observer.disconnect();
   }, []);
-  // The header row's height (--head-height), where the vertical scrollbar starts (index.css).
+  // The header and footer rows' heights (--head-height, --foot-height), between which the vertical scrollbar runs (index.css).
   useLayoutEffect(() => {
     const box = ref.current;
-    const head = box?.querySelector("thead");
-    if (!box || !head) return;
-    const measure = () => box.style.setProperty("--head-height", `${head.offsetHeight}px`);
+    const table = box?.querySelector("table");
+    const head = table?.tHead;
+    if (!box || !table || !head) return;
+    const measure = () => {
+      box.style.setProperty("--head-height", `${head.offsetHeight}px`);
+      // The table's own last row, not a nested grid's; 0 without a footer, so a nested grid doesn't take its parent's.
+      const last = [...(table.tBodies[0]?.rows ?? [])].at(-1);
+      box.style.setProperty("--foot-height", `${last?.dataset.key === FOOTER ? last.offsetHeight : 0}px`);
+    };
     measure();
+    // The table too: its rows, the footer among them, come after this first measure.
     const observer = new ResizeObserver(measure);
     observer.observe(head);
+    observer.observe(table);
     return () => observer.disconnect();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, deps);
@@ -683,11 +692,12 @@ export function GridView({
     () => new Map((workflow?.statuses ?? []).map((s) => [s.id, s])),
     [workflow],
   );
-  const filterParams = useMemo(
+  const filterable = useMemo(
     () =>
       params.filter(
         (p) =>
           p.is_criteria &&
+          !isLookupValue(p) &&
           p.data_type !== "detail" &&
           p.data_type !== "subgrid" &&
           !(fixed && p.field_path in fixed) &&
@@ -695,6 +705,17 @@ export function GridView({
       ),
     [params, fixed, scope],
   );
+  // What the filters start at: the columns' own defaults, then the menu item's or tab's. No defaults in a grid
+  // opened for given values (a drilldown, a subgrid): it shows all of those records.
+  const [startFilters] = useState<Filters>(() => ({ ...(fixed ? {} : defaultFilters(filterable)), ...initialFilters }));
+  // json_config.filter_hidden: held at that value and not offered; a required one without a value still is.
+  const filterParams = useMemo(
+    () => filterable.filter((p) => p.json_config?.filter_hidden !== true || (p.is_mandatory_criteria && !startFilters[p.field_path])),
+    [filterable, startFilters],
+  );
+  const isHeld = (field: string) => filterable.some((p) => p.field_path === field) && !filterParams.some((p) => p.field_path === field);
+  /** Values that always hold: the hidden filters' and the ones given from outside. */
+  const always: Filters = { ...Object.fromEntries(Object.entries(startFilters).filter(([f]) => isHeld(f))), ...fixed };
   const subgrids = useMemo(() => subgridParams(params), [params]);
   const below = useMemo(
     () => subgrids.filter((s) => !isNestedSubgrid(s)),
@@ -868,10 +889,10 @@ export function GridView({
   // What the rows are searched by: set by Enter, not while typing, so typing sends no requests.
   // Emptying the box shows all rows again at once.
   const [search, setSearch] = useState("");
-  const [filters, setFilters] = useState<Filters>(() => initialFilters ?? {});
-  // Open at first when a filter must be filled in; the panel also when starting filters are given.
+  const [filters, setFilters] = useState<Filters>(() => Object.fromEntries(Object.entries(startFilters).filter(([f]) => !isHeld(f))));
+  // Open at first when a filter must be filled in and has no value yet; the panel also when starting filters are given.
   const [showFilters, setShowFilters] = useState(
-    () => filterParams.some((p) => p.is_mandatory_criteria) || (!!initialFilters && !dropdown),
+    () => filterParams.some((p) => p.is_mandatory_criteria && !filters[p.field_path]) || (!!initialFilters && !dropdown),
   );
   // The sort this person last picked on this grid, kept while its column is still on it.
   const [sort, setSortState] = useState<SortDescriptor | undefined>(() => {
@@ -955,7 +976,7 @@ export function GridView({
       { replace: true },
     );
 
-  const fixedKey = JSON.stringify([fixed ?? {}, scope ?? {}]);
+  const fixedKey = JSON.stringify([always, scope ?? {}]);
   const filterKey = JSON.stringify(filters);
   // Searching or filtering lists the matching records flat, at whatever level they are.
   const tree = !!parentParam && !search && Object.keys(filters).length === 0;
@@ -969,7 +990,7 @@ export function GridView({
         page,
         per_page: perPage,
         search,
-        filter: { ...filters, ...fixed },
+        filter: { ...filters, ...always },
         scope,
         sort: sort?.column ? String(sort.column) : undefined,
         dir: sort?.direction === "descending" ? "desc" : "asc",
@@ -1001,7 +1022,7 @@ export function GridView({
     return () => {
       live = false;
     };
-    // filters and fixed are compared by value.
+    // filters and always are compared by value.
   }, [meta.id, page, perPage, search, filterKey, fixedKey, sort, reload, key, tree]);
 
   // The records under each opened one that aren't loaded yet (all again after the top level reloads).
@@ -1017,7 +1038,7 @@ export function GridView({
         .list(meta.id, {
           parent: k,
           per_page: 100,
-          filter: fixed,
+          filter: always,
           scope,
           sort: sort?.column ? String(sort.column) : undefined,
           dir: sort?.direction === "descending" ? "desc" : "asc",
@@ -1032,7 +1053,7 @@ export function GridView({
           setBranches((b) => new Map(b).set(k, data));
         });
     }
-    // fixed and scope are compared by value.
+    // always and scope are compared by value.
   }, [tree, openNodes, branches, meta.id, fixedKey, sort]);
 
   const rows = useMemo(() => result?.data ?? [], [result]);
@@ -1250,7 +1271,7 @@ export function GridView({
     try {
       await dataApi.exportExcel(meta.id, meta.code, {
         search,
-        filter: { ...filters, ...fixed },
+        filter: { ...filters, ...always },
         scope,
         sort: sort?.column ? String(sort.column) : undefined,
         dir: sort?.direction === "descending" ? "desc" : "asc",
@@ -1428,10 +1449,10 @@ export function GridView({
         }}
         className="rounded text-left font-medium text-brand-secondary underline-offset-2 outline-focus-ring hover:underline focus-visible:outline-2"
       >
-        <ColumnValue param={c} value={row[c.field_path]} />
+        <ColumnValue param={c} value={row[c.field_path]} label={(row._labels as DataRow | undefined)?.[c.field_path]} />
       </AriaButton>
     ) : (
-      <ColumnValue param={c} value={row[c.field_path]} />
+      <ColumnValue param={c} value={row[c.field_path]} label={(row._labels as DataRow | undefined)?.[c.field_path]} />
     );
 
   /** A row's own buttons. */
@@ -1597,7 +1618,7 @@ export function GridView({
               statuses={workflow?.statuses}
               search={search}
               scope={scope}
-              fixed={fixed}
+              fixed={always}
               filterIcon={sidebarIcon}
             />
           </div>
@@ -1824,7 +1845,7 @@ export function GridView({
                         key={c.field_path}
                         id={c.field_path}
                         label={c === statusColumn ? t("Status") : c.label_name || c.param_name}
-                        allowsSorting={c !== statusColumn}
+                        allowsSorting={c !== statusColumn && !isLookupValue(c)}
                         isRowHeader={i === 0}
                         width={widthOf(c)}
                         handles={
@@ -2151,7 +2172,7 @@ export function GridView({
             backTo={title(meta)}
             consolidate={
               running.ids
-                ? { gridId: meta.id, actionId: running.action.id, ids: running.ids, filter: { ...filters, ...fixed }, scope }
+                ? { gridId: meta.id, actionId: running.action.id, ids: running.ids, filter: { ...filters, ...always }, scope }
                 : undefined
             }
             onClose={() => setRunning(null)}
@@ -2258,15 +2279,6 @@ export function ActionDialog({
   backTo?: string;
 }) {
   const { def: formDef } = useMetaDef(formId);
-  const navigate = useNavigate();
-  // The journal form (a form on gl_book) has a page of its own (GlJournalPage).
-  const journal = formDef?.meta.table_name === "gl_book" && !consolidate;
-  useEffect(() => {
-    if (!journal) return;
-    navigate(recordId ? `/gl/${recordId}` : "/gl/new");
-    onClose();
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the form turns out to be the journal's
-  }, [journal]);
   const wide =
     !!formDef && detailParams(formDef.params).some((d) => !isOneToOne(d));
   const { action } = running;
@@ -2277,7 +2289,6 @@ export function ActionDialog({
         ? `${action.label} · ${rowName}`
         : action.label;
   const openIn = openInOf(action);
-  if (journal) return null;
   const form = (close: () => void) => (
     <FormView
       metaId={formId}

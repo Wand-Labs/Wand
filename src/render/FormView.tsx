@@ -28,7 +28,6 @@ import { TextArea } from '@/components/base/textarea/textarea';
 import { Toggle } from '@/components/base/toggle/toggle';
 import { formatNumber } from './Cell';
 import { blankLine, DetailSection, detailPayload, isViewOnly, lineAmount, newLines, startLines, type Line } from './DetailLines';
-import { GlBalance, GlEntrySection } from './GlEntry';
 import { applyFormulas, formulaOf } from './formula';
 import { autonumberFields, autonumberOf, detailParams, filledFrom, isOneToOne, optionsOf, primaryKey, title, useDetailTree, useMetaDef, visibleParams } from './definitions';
 import { startValues, toPayload, type Values } from './formValues';
@@ -52,7 +51,7 @@ import { CheckIcon } from '../components/animated-icons/CheckIcon';
 import type { AnimatedIconHandle } from '../components/animated-icons/BellIcon';
 import { t } from '@/i18n';
 import { useFormShortcuts, type FormShortcut } from './formShortcuts';
-import { FORM_GRID, FORM_ROW, formSpan } from './fieldWidth';
+import { FORM_GRID, formSpan } from './fieldWidth';
 
 /** A field's place in the form grid: its width (json_config.width), else the whole row when its type needs it. */
 const span = (f: MetaParam) =>
@@ -685,27 +684,11 @@ export function FormView({
     );
   };
 
-  /**
-   * A detail's lines. A gl field is the record's journal entry (GlEntrySection); journal lines
-   * themselves (a detail on gl_book_dtl) show their balance under them.
-   */
+  /** A detail's lines. */
   const detailSection = (n: DetailNode) => {
     const field = n.detail.field_path;
     const own = lines[field] ?? [];
     const onChange = (next: Line[]) => setDetail(field, next);
-    if (n.gl) {
-      // The get meta also reads the other details' lines (e.g. the stock lines' costs).
-      const others = Object.fromEntries(Object.entries(lines).filter(([k]) => k !== field));
-      return <GlEntrySection key={field} node={{ ...n, gl: n.gl }} lines={own} errors={fieldErrors} values={{ ...values, ...others }} isNew={!currentId} onChange={onChange} />;
-    }
-    if (n.def.meta.table_name === 'gl_book_dtl') {
-      return (
-        <div key={field} className={FORM_ROW}>
-          <DetailSection node={n} lines={own} errors={fieldErrors} onChange={onChange} />
-          <GlBalance lines={own} />
-        </div>
-      );
-    }
     return <DetailSection key={field} node={n} lines={own} errors={fieldErrors} onChange={onChange} />;
   };
 

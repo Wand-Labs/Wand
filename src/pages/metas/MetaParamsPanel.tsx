@@ -19,6 +19,7 @@ import { Tooltip } from '@/components/base/tooltip/tooltip';
 import { ConfirmDialog, Modal } from '../../components/Modal';
 import { typeLook } from '../../components/TypePreview';
 import { AutonumberEditor } from './AutonumberEditor';
+import { LookupValueSelect } from './LookupValueSelect';
 import { MetaLookupDialog, MetaLookupField, metaChoices } from './MetaLookupField';
 import { SectionNav } from './SectionNav';
 import { typeUses, type ParamSetting } from './paramFields';
@@ -69,7 +70,7 @@ export function renderTypeChoices(current: string) {
   return current && !RENDER_TYPES.some(([id]) => id === current) ? [...items, { id: current, label: current }] : items;
 }
 
-const DATA_TYPES = ['string', 'text', 'integer', 'decimal', 'boolean', 'date', 'datetime', 'time', 'map', 'json', 'detail', 'subgrid', 'signature', 'singlefile', 'multifile', 'document', 'gl', 'button'];
+const DATA_TYPES = ['string', 'text', 'integer', 'decimal', 'boolean', 'date', 'datetime', 'time', 'map', 'json', 'detail', 'subgrid', 'signature', 'singlefile', 'multifile', 'document', 'button'];
 
 /** What "Refers to" means depends on the type of the meta that owns the row. */
 function refHint(ownerType?: string | null): string {
@@ -104,8 +105,6 @@ function configHint(dataType: string, ownerType?: string | null): string {
     return t("Files dropped on the form, kept in contents and put on the record when it saves; no table column needed. Optional: { \"accept\": [\"pdf\", \"jpg\"], \"max_size\": 10240 (KB), \"max_files\": 5, \"public\": false, \"type_id\": 1 }.");
   if (dataType === 'document')
     return t("Set Ref meta to a report meta: the form opens its page to fill in, where only the fields this form lets you change can be changed. Each save keeps the PDF on the record. No table column needed. Optional: { \"keep_pdf\": false } to not keep it, \"public\", \"type_id\".");
-  if (dataType === 'gl')
-    return t("The record's journal entry. Set Ref meta to a get meta: it gets the form's values as :params (e.g. :id, :debit_amount) and returns one row per journal line with account_id, debit_amount, credit_amount, customer_id, sub_number, description. The lines show under the form, can be changed, and save with the record as its gl_book entry. One per form; no table column needed.");
   if (dataType === 'button') return t("A button on the form, labelled by this row's label; no table column needed. Pressing it runs click(['{field}'], () => { … }) in the form's On change script (dblclick(…) for a double-click).");
   if (dataType === 'signature') return t("Nothing needed: a report prints a line to sign, named by this row’s label.");
   return '{ "options": ["draft", "sent"] }  or, in a statement or a grid footer, { "aggregate": "sum" } (count, sum, avg, min, max)  or, to open another meta from this column, { "drilldown": { "meta_id": 12, "params": { "id": "id" } } }';
@@ -149,6 +148,8 @@ interface ParamForm {
   label_name: string;
   param_name: string;
   field_path: string;
+  /** On a grid column: the lookup value it shows ("supplier_id.phone"); empty: its own. */
+  column_path: string;
   data_type: string;
   parent_id: string;
   ref_meta_id: string;
@@ -223,6 +224,7 @@ function emptyParam(order: number, parentId: number | null): ParamForm {
     label_name: '',
     param_name: '',
     field_path: '',
+    column_path: '',
     data_type: 'string',
     parent_id: parentId ? String(parentId) : '',
     ref_meta_id: '',
@@ -254,6 +256,7 @@ function toParamForm(p: MetaParam): ParamForm {
     label_name: p.label_name ?? '',
     param_name: p.param_name,
     field_path: p.field_path,
+    column_path: p.column_path ?? '',
     data_type: p.data_type,
     parent_id: p.parent_id ? String(p.parent_id) : '',
     ref_meta_id: p.ref_meta_id ? String(p.ref_meta_id) : '',
@@ -285,6 +288,7 @@ function toParamInput(f: ParamForm): MetaParamInput {
     label_name: f.label_name || null,
     param_name: f.param_name.trim(),
     field_path: f.field_path.trim(),
+    column_path: f.column_path || null,
     data_type: f.data_type,
     parent_id: f.parent_id ? Number(f.parent_id) : null,
     ref_meta_id: f.ref_meta_id ? Number(f.ref_meta_id) : null,
@@ -325,7 +329,7 @@ export const GROUP_TYPES: [string, string][] = [
 ];
 
 /** Param types that hold no value of their own, so they can't be calculated. */
-export const NOT_CALCULATED = ['detail', 'subgrid', 'singlefile', 'multifile', 'document', 'gl', 'signature', 'button'];
+export const NOT_CALCULATED = ['detail', 'subgrid', 'singlefile', 'multifile', 'document', 'signature', 'button'];
 
 /**
  * A field's formula (expression_string): with one, forms work it out and keep it read-only.
@@ -902,7 +906,7 @@ export function MetaParamsPanel({ meta, options }: { meta: Meta; options: MetaOp
                     hint={fe('render_type')}
                   />
                 )}
-                {shows('default_value', 'default_value') && (
+                {shows('default_value', 'default_value') && typeCode !== 'datagrid' && (
                   <Input
                     label={t("Default value")}
                     isOptional
@@ -963,6 +967,11 @@ export function MetaParamsPanel({ meta, options }: { meta: Meta; options: MetaOp
 
             {meta.type?.code === 'datagrid' && !form.parent_id && (
               <Section title={t("Grid column")}>
+                <LookupValueSelect
+                  fields={tree.filter((p) => p.field_path !== form.field_path)}
+                  value={form.column_path}
+                  onChange={(patch) => setForm((f) => ({ ...f, ...Object.fromEntries(Object.entries(patch).map(([key, v]) => [key, typeof v === 'boolean' ? v : String(v ?? '')])) }))}
+                />
                 <Input
                   label={t("Width (px)")}
                   isOptional
@@ -1012,7 +1021,7 @@ export function MetaParamsPanel({ meta, options }: { meta: Meta; options: MetaOp
                 {shows('is_select', 'is_select') && (
                   <Toggle label={t("Lookup")} tooltip={t("Picked from a list.")} isSelected={form.is_select} onChange={(v) => set('is_select', v)} />
                 )}
-                {shows('is_criteria', 'is_criteria') && (
+                {shows('is_criteria', 'is_criteria') && !(meta.type?.code === 'datagrid' && form.column_path) && (
                   <Toggle label={t("Use as filter")} tooltip={t("Offered as a search filter.")} isSelected={form.is_criteria} onChange={(v) => set('is_criteria', v)} />
                 )}
                 {shows('is_primary', 'is_primary') && (
@@ -1041,6 +1050,20 @@ export function MetaParamsPanel({ meta, options }: { meta: Meta; options: MetaOp
                     tooltip={t("No records show until it has a value.")}
                     isSelected={form.is_mandatory_criteria}
                     onChange={(v) => set('is_mandatory_criteria', v)}
+                  />
+                )}
+                {typeCode === 'datagrid' && form.is_criteria && (
+                  <JsonFlag json={form.json_config} flag="filter_hidden" label={t('Hide the filter')} tooltip={t("The filter always holds at its default value and isn't shown to people. It is not a permission: use roles to keep records private.")} onChange={(v) => set('json_config', v)} />
+                )}
+                {typeCode === 'datagrid' && form.is_criteria && (
+                  <Input
+                    label={t("Default value")}
+                    isOptional
+                    labelTooltip={t("What the filter starts at when the grid opens; people can change or clear it. {today}, {user_id} and session values work here; a lookup takes the record's id, yes/no takes 1 or 0.")}
+                    value={form.default_value}
+                    onChange={(v) => set('default_value', v)}
+                    isInvalid={!!fe('default_value')}
+                    hint={fe('default_value')}
                   />
                 )}
               </div>

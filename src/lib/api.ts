@@ -50,11 +50,14 @@ const SETUP = [
   /^\/metas\/\d+\/(params|actions)(\?[^/]*)?$/,
   /^\/metas\/\d+\/page$/,
   /^\/workflows\/\d+(\?translated=1)?$/,
-  /^\/(themes|menu-styles|meta-tree|meta-types|metas\/options|user|user\/access|user\/session)$/,
+  /^\/run\/meta\?/,
+  /^\/(screens|themes|menu-styles|meta-tree|meta-types|metas\/options|user|user\/access|user\/session)$/,
 ];
 const kept = new Map<string, Promise<unknown>>();
 // Reads on their way: the same one asked for again meanwhile (e.g. by two widgets) waits for it.
 const pending = new Map<string, Promise<unknown>>();
+/** Reads asked for quietly: the first caller that does tell the user takes over telling of a failure. */
+const untold = new WeakSet<Promise<unknown>>();
 // Bumped by every change, so a read sent before it isn't kept afterwards.
 let round = 0;
 
@@ -229,7 +232,10 @@ export function api<T>(
   const key = `${tokenStore.get() ?? ""} ${currentLocale()} ${path}`;
   const known = kept.get(key) ?? pending.get(key);
   // Each caller gets its own copy: one changing what it got must not change it for the others.
-  if (known) return known.then(copy) as Promise<T>;
+  if (known) {
+    if (notify && untold.delete(known)) known.catch((err) => tell(err, path, false));
+    return known.then(copy) as Promise<T>;
+  }
 
   const at = round;
   const read = send<T>(path, options);
@@ -241,6 +247,7 @@ export function api<T>(
     );
   }
   if (notify) read.catch((err) => tell(err, path, false));
+  else untold.add(read);
   pending.set(key, read);
   const keep = SETUP.some((re) => re.test(path));
   read.then(

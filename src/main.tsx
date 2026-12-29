@@ -8,6 +8,7 @@ import { ThemeProvider } from './components/ThemeProvider';
 import { bootLocale, useLocale } from './i18n';
 import { siteHost } from './lib/siteApi';
 import { registerPwa } from './lib/pwa';
+import { warmStart } from './lib/warmStart';
 import { installRubberBand } from './lib/rubberBand';
 import { AnalyticsIdentity, startAnalytics } from './lib/analytics';
 import { SiteHostApp } from './pages/sites/SiteView';
@@ -40,7 +41,8 @@ if (!host) installRubberBand();
 // Product analytics (PostHog), when VITE_POSTHOG_KEY is set: the app only, not customers' websites.
 if (!host) startAnalytics();
 
-bootLocale().finally(() =>
+bootLocale().finally(() => {
+  if (!host) warmStart();
   createRoot(document.getElementById('root')!).render(
     <StrictMode>
       <BrowserRouter>
@@ -65,5 +67,5 @@ bootLocale().finally(() =>
         </AriaRouter>
       </BrowserRouter>
     </StrictMode>,
-  ),
-);
+  );
+});
