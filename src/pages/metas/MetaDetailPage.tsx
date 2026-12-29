@@ -443,7 +443,7 @@ function sectionsFor(
     add('picture', 'Pictures', <AppPicturePanel meta={meta} />);
     add('phone', 'Phone app', <MobileSettingsPanel meta={meta} />);
   }
-  if (isAdmin && code === 'form') add('process-flow', 'Process flow', <ProcessFlowPanel meta={meta} options={options} />);
+  if (isAdmin && (code === 'form' || code === 'model')) add('process-flow', 'Process flow', <ProcessFlowPanel meta={meta} options={options} />);
   if (isAdmin && code === 'structure') add('table', 'Table', <StructurePanel key={meta.table_name ?? ''} meta={meta} />);
 
   // The options, a section for each use. Data source: its table for everyone, the query and an

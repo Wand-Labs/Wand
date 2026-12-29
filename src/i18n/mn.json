@@ -3653,7 +3653,6 @@
   "Skytel portal. Add this server’s address under Allowed IP List there. At most 160 characters a message: longer ones go in pieces.": "Skytel портал. Энэ серверийн хаягийг тэндхийн Allowed IP List-д нэмнэ үү. Нэг мессеж 160 тэмдэгт хүртэл: урт нь хэсэгчлэн явна.",
   "G-Mobile registers this server’s address on request. Plain HTTP; at most 160 characters a message: longer ones go in pieces.": "G-Mobile хүсэлтээр энэ серверийн хаягийг бүртгэнэ. Энгийн HTTP; нэг мессеж 160 тэмдэгт хүртэл: урт нь хэсэгчлэн явна.",
   "Optional JSON object, e.g. the API key.": "Заавал биш JSON объект, жишээ нь API түлхүүр.",
-  "When {name} saves a new record, or a new line is added on a form that uses {name} for its lines, these forms save one too, these stage queries run and these gets read a record, in the same go. If any of them refuses, nothing is saved.": "{name} шинэ бичлэг хадгалах, эсвэл {name}-г мөр болгон ашигладаг маягтад шинэ мөр нэмэгдэхэд эдгээр маягт мөн нэгийг хадгалж, эдгээр үе шатны асуулга ажиллаж, эдгээр унших алхам бичлэг уншина — бүгд нэг дор. Аль нэг нь татгалзвал юу ч хадгалагдахгүй.",
   "Map": "Газрын зураг",
   "My location": "Миний байршил",
   "Map for {field}": "{field} — газрын зураг",
@@ -3810,5 +3809,7 @@
   "The form saves this field as a setting instead of in a table. Scripts read it with getConfig('code'). Use one code on several forms to share the setting.": "Форм энэ талбарыг хүснэгтэд биш тохиргоо болгон хадгална. Скрипт getConfig('code') гэж уншина. Хэд хэдэн формд нэг код ашиглавал тохиргоог хуваалцана.",
   "For fields with a setting code: everyone in the company shares one value, or each person keeps their own.": "Тохиргооны кодтой талбаруудад: компанийн бүх хүн нэг утга хэрэглэх эсвэл хүн бүр өөрийнхөө утгыг хадгална.",
   "Same for the whole company": "Компанийн хэмжээнд нэг утга",
-  "In queries :{name}, in default values and filters {{name}}, in criteria {name}.": "Query-д :{name}, анхны утга болон шүүлтүүрт {{name}}, нөхцөлд {name}."
+  "In queries :{name}, in default values and filters {{name}}, in criteria {name}.": "Query-д :{name}, анхны утга болон шүүлтүүрт {{name}}, нөхцөлд {name}.",
+  "When {name} saves a new record, or a new line is added on a form that uses {name} for its lines, these forms and models save one too, these stage queries run and these gets read a record, in the same go. If any of them refuses, nothing is saved.": "{name} шинэ бичлэг хадгалах, эсвэл {name}-г мөр болгон ашигладаг маягтад шинэ мөр нэмэгдэхэд эдгээр маягт, модель мөн нэгийг хадгалж, эдгээр үе шатны асуулга ажиллаж, эдгээр унших алхам бичлэг уншина — бүгд нэг дор. Аль нэг нь татгалзвал юу ч хадгалагдахгүй.",
+  "Form, model, stage query or get": "Маягт, модель, үе шатны асуулга эсвэл унших алхам"
 }

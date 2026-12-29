@@ -371,7 +371,7 @@ export default function ProjectPage() {
   const [design, setDesign] = useState<Record<number, boolean>>({});
   const [flowOn, setFlowOn] = useState<Record<number, boolean>>({});
   const flowOf = (tid: number, type: string | null | undefined) =>
-    isAdmin && type === "form" && !!flowOn[tid];
+    isAdmin && (type === "form" || type === "model") && !!flowOn[tid];
   const designOf = (tid: number, type: string | null | undefined) =>
     design[tid] ?? componentsFor(type).length > 0;
   const [closed, setClosed] = useState<Set<number>>(new Set());
@@ -934,12 +934,12 @@ export default function ProjectPage() {
     const row = dragNow.current.row ?? dragRow;
     return row !== null ? (all.find((r) => r.id === row)?.ref_meta_id ?? null) : null;
   };
-  // A form whose process flow is in front takes forms, stage queries and gets as steps.
+  // A form or model whose process flow is in front takes forms, models, stage queries and gets as steps.
   const flowStep =
     frontMeta && selected !== null && flowOf(selected, frontMeta.type) && dragMetaId && dragMetaId !== frontMeta.id
       ? byId.get(dragMetaId)
       : undefined;
-  const flowStepOk = !!flowStep && ["form", "stage_query", "get"].includes(flowStep.type ?? "");
+  const flowStepOk = !!flowStep && ["form", "model", "stage_query", "get"].includes(flowStep.type ?? "");
   /** What is being dragged now, even before the drag has been drawn. */
   const draggedNow = () =>
     canvasItem ??
@@ -2506,7 +2506,7 @@ export default function ProjectPage() {
                             icon: Eye,
                             value: false as boolean | "flow",
                           },
-                          ...(isAdmin && frontMeta.type === "form"
+                          ...(isAdmin && (frontMeta.type === "form" || frontMeta.type === "model")
                             ? [
                                 {
                                   on: flowOf(selected!, frontMeta.type),
