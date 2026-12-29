@@ -19,13 +19,15 @@ import { TabSet } from './TabSet';
 import { TabValues } from './tabValues';
 
 /** The screens a model's records can show as besides its table; each keeps its fields in json_config.view_{id}. */
-export type ModelViewId = 'calendar' | 'gantt' | 'map';
+export type ModelViewId = 'calendar' | 'gantt' | 'map' | 'chart';
 export const MODEL_VIEWS: { id: ModelViewId; label: string }[] = [
   { id: 'calendar', label: 'Calendar' },
   { id: 'gantt', label: 'Timeline' },
   { id: 'map', label: 'Map' },
+  { id: 'chart', label: 'Chart' },
 ];
-const SCREENS: Record<ModelViewId, FC<{ def: MetaDef; scope?: Filters; initialFilters?: Filters }>> = { calendar: CalendarView, gantt: GanttView, map: MapView };
+/** The chart is none of these: it takes the rows' place in the grid, whose search and filters it follows. */
+const SCREENS: Record<Exclude<ModelViewId, 'chart'>, FC<{ def: MetaDef; scope?: Filters; initialFilters?: Filters }>> = { calendar: CalendarView, gantt: GanttView, map: MapView };
 
 /** The views switched on for a model (json_config.views). */
 export const modelViewsOf = (meta: Meta) => MODEL_VIEWS.filter((v) => Array.isArray(meta.json_config?.views) && (meta.json_config.views as unknown[]).includes(v.id));
@@ -48,7 +50,7 @@ interface Props {
 }
 
 /**
- * A model's records as its table, or as the calendar, timeline or map switched on for it, with a
+ * A model's records as its table, or as the calendar, timeline, map or chart switched on for it, with a
  * switch between them; each person keeps the one they picked last, first json_config.open_view.
  * only: just this view, without the switch (a tab made for it).
  */
@@ -63,7 +65,7 @@ export function ModelView({ def, scope, initialFilters, label, fill, only }: Pro
   const pageTools = usePageTools();
   const above = fill && pageTools ? pageTools : null;
 
-  if (!view) return <GridView def={def} scope={scope} initialFilters={initialFilters} label={label} fill={fill} views={views} onView={setPicked} />;
+  if (!view || view.id === 'chart') return <GridView def={def} scope={scope} initialFilters={initialFilters} label={label} fill={fill} views={views} onView={setPicked} chart={!!view} />;
 
   const Screen = SCREENS[view.id];
   const pivots = pivotParams(visibleParams(def.params)).length > 0;

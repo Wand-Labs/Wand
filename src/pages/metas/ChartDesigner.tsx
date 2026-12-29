@@ -18,6 +18,7 @@ import { useMetaDef, visibleParams } from '../../render/definitions';
 import { t, tLabels } from '@/i18n';
 import { SaveButton } from '@/components/SaveButton';
 import { NarrowSettings } from './SettingRow';
+import { saveView, viewConfigOf } from './MetaSettings';
 import { usePendingSave } from './PendingSaves';
 
 import { SkeletonChart } from '@/components/Skeletons';
@@ -62,7 +63,9 @@ const kindLabel = { number: 'number', date: 'date', text: 'text', boolean: 'yes/
 /** In a narrow side panel (NarrowSettings): only the settings, in one column, saved as they change, without the preview. */
 export function ChartDesigner({ meta, options, onSaved }: { meta: Meta; options: MetaOption[]; onSaved?: () => void }) {
   const narrow = useContext(NarrowSettings);
-  const [config, setConfig] = useState<ChartConfig>(() => ({ type: 'column', measures: [{ agg: 'count' }], ...(meta.json_config as ChartConfig | null) }));
+  // A model's own chart, kept in json_config.view_chart.
+  const own = meta.type?.code === 'model';
+  const [config, setConfig] = useState<ChartConfig>(() => ({ type: 'column', measures: [{ agg: 'count' }], ...(viewConfigOf(meta, 'chart') as ChartConfig) }));
   const [saved, setSaved] = useState(() => JSON.stringify(config));
   const [columns, setColumns] = useState<ChartColumn[] | null>(null);
   const [columnsError, setColumnsError] = useState<string | null>(null);
@@ -86,14 +89,15 @@ export function ChartDesigner({ meta, options, onSaved }: { meta: Meta; options:
   const single = type === 'pie' || type === 'donut' || type === 'kpi';
   const measures = config.measures?.length ? config.measures : [{ agg: 'count' as Aggregate }];
   const kindOf = (name?: string | null) => columns?.find((c) => c.name === name)?.kind;
-  const choices = (kinds?: ChartColumn['kind'][]) => (columns ?? []).filter((c) => !kinds || kinds.includes(c.kind)).map((c) => ({ id: c.name, label: `${c.name} · ${kindLabel[c.kind]}` }));
+  const choices = (kinds?: ChartColumn['kind'][]) => (columns ?? []).filter((c) => !kinds || kinds.includes(c.kind)).map((c) => ({ id: c.name, label: `${c.label ?? c.name} · ${kindLabel[c.kind]}` }));
   const dirty = JSON.stringify(config) !== saved;
 
   async function save() {
     setSaving(true);
     setError(null);
     try {
-      await metaApi.update(meta.id, { json_config: config as Record<string, unknown> });
+      if (own) await saveView(meta, 'chart', config as Record<string, unknown>);
+      else await metaApi.update(meta.id, { json_config: config as Record<string, unknown> });
       setSaved(JSON.stringify(config));
       onSaved?.();
     } catch (err) {
@@ -115,7 +119,7 @@ export function ChartDesigner({ meta, options, onSaved }: { meta: Meta; options:
   if (columnsError) {
     return (
       <Panel bare={narrow}>
-        <Alert>{`${columnsError} ${narrow ? t("Set the chart's table, query or query meta in Data source.") : t("Set the chart's table or query with Edit above.")}`}</Alert>
+        <Alert>{own ? columnsError : `${columnsError} ${t("Set the chart's table, SQL, or the query or model it reads in Data source.")}`}</Alert>
       </Panel>
     );
   }
@@ -165,6 +169,7 @@ export function ChartDesigner({ meta, options, onSaved }: { meta: Meta; options:
                   <Group title={t('Group by')} hint={t('Each value of this column becomes a column, bar, point or slice.')}>
                     <ComboField
                       aria-label={t('Group by column')}
+                      placeholder={columns.some((c) => c.label) ? t('Automatic') : undefined}
                       items={choices()}
                       value={config.x ?? ''}
                       onChange={(x) => set({ x: x || null, bucket: kindOf(x) === 'date' ? (config.bucket ?? 'month') : null })}
@@ -295,8 +300,8 @@ export function ChartDesigner({ meta, options, onSaved }: { meta: Meta; options:
 
           {columns && (
             <>
-              <Block title={t('On dashboards')}>
-                <Group
+              <Block title={own ? t('Opens') : t('On dashboards')}>
+                {!own && <Group
                   title={t('Date range')}
                   hint={type === 'kpi' ? t('The range narrows this column; the figure also compares with the period before.') : t('The range picked on a dashboard narrows this column.')}
                 >
@@ -307,7 +312,7 @@ export function ChartDesigner({ meta, options, onSaved }: { meta: Meta; options:
                     value={config.date_field ?? ''}
                     onChange={(date_field) => set({ date_field: date_field || null })}
                   />
-                </Group>
+                </Group>}
 
                 <Group title={t('When clicked')} hint={t('A column, slice, point or figure opens another meta with the clicked values. Works on running dashboards, not in this preview.')}>
                   <div className={narrow ? undefined : 'divide-y divide-secondary border-l-2 border-secondary pl-3'}>
@@ -363,7 +368,7 @@ export function ChartDesigner({ meta, options, onSaved }: { meta: Meta; options:
         <div className="lg:sticky lg:top-6 lg:self-start">
           <p className="mb-2 text-sm font-medium text-secondary">{t('Preview')}</p>
           <ChartCard metaId={meta.id} preview={preview} height={type === 'kpi' ? 160 : 400} className="bg-primary" />
-          <p className="mt-2 text-xs text-tertiary">{dirty ? t('Not saved yet. Dashboards show the saved chart.') : t('This is what dashboards show.')}</p>
+          <p className="mt-2 text-xs text-tertiary">{dirty ? (own ? t('Not saved yet.') : t('Not saved yet. Dashboards show the saved chart.')) : own ? t('This is what the Chart view shows, before any search or filters.') : t('This is what dashboards show.')}</p>
         </div>
         )}
       </div>
@@ -380,7 +385,7 @@ function Panel({ children, actions, bare = false }: { children: ReactNode; actio
           <h2 id="chart-designer-title" className="text-lg font-semibold text-primary">
             {t('Chart')}
           </h2>
-          <p className="mt-0.5 text-sm text-tertiary">{t("Pick what to count and how to group it. Columns come from this chart's table or query.")}</p>
+          <p className="mt-0.5 text-sm text-tertiary">{t('Pick what to count and how to group it.')}</p>
         </div>
         {actions}
       </div>

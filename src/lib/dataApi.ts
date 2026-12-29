@@ -46,7 +46,7 @@ const written = <T,>(result: T) => {
 };
 
 /** Plain values become ?k=v; objects become ?k[name]=v, the way Laravel reads arrays. */
-function queryString(q: Record<string, unknown>): string {
+export function queryString(q: Record<string, unknown>): string {
   const params = new URLSearchParams();
   for (const [k, v] of Object.entries(q)) {
     if (v && typeof v === 'object') {

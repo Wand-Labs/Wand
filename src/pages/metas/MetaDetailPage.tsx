@@ -373,7 +373,7 @@ function sectionsFor(
       DESIGNER_NAMES[code] ?? 'Design',
       code === 'chart' ? (
         // Keyed on the source too, so editing the table or query reloads the columns.
-        <ChartDesigner key={`${meta.table_name}-${meta.query_string}`} meta={meta} options={options} />
+        <ChartDesigner key={`${meta.table_name}-${meta.query_string}-${meta.ref_meta_id}`} meta={meta} options={options} />
       ) : code === 'dashboard' ? (
         <DashboardDesigner meta={meta} options={options} />
       ) : code === 'notification' ? (
@@ -422,7 +422,7 @@ function sectionsFor(
   if (code === 'form' || code === 'model') add('form', code === 'model' ? 'Form' : 'Layout and buttons', <FormSettingsPanel meta={meta} options={options} />);
   if (code === 'model') {
     add('tabs', 'Tabs', <ModelTabsPanel meta={meta} options={options} />);
-    add('views', 'Views', <ModelViewsPanel meta={meta} />);
+    add('views', 'Views', <ModelViewsPanel meta={meta} options={options} />);
     add('report', 'Report', <ModelReportPanel meta={meta} />);
   }
   if (code === 'model') add('import', 'Excel import', <ExcelImportDesigner meta={meta} />);

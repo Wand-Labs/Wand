@@ -92,6 +92,7 @@ import { morphFrom } from "@/lib/morph";
 import { FormView, type Consolidating } from "./FormView";
 import { GridFilters, type Filters } from "./GridFilters";
 import { FilterIcon, type FilterIconHandle } from "../components/animated-icons/FilterIcon";
+import { ChartCard } from "./DashboardView";
 import { PivotView, pivotParams } from "./PivotView";
 import { ConnectDialog } from "./ConnectDialog";
 import { PrintDialog, printsRecords } from "./PrintDialog";
@@ -637,6 +638,7 @@ export function GridView({
   bare = false,
   views = [],
   onView,
+  chart = false,
 }: {
   def: MetaDef;
   fixed?: Filters;
@@ -650,6 +652,8 @@ export function GridView({
   /** Other screens for its records, offered in the view switch; onView hears one picked (see ModelView). */
   views?: { id: string; label: string }[];
   onView?: (view: string) => void;
+  /** Shows the model's chart in place of the rows (ModelView keeps which view is picked). */
+  chart?: boolean;
 }) {
   const { meta, params } = def;
   const workflow = useGridWorkflow(meta);
@@ -663,17 +667,19 @@ export function GridView({
       live = false;
     };
   }, [meta.id]);
-  const widgetView = widgetViews.find((v) => String(v.id) === viewKey) ?? null;
+  const widgetView = chart ? null : (widgetViews.find((v) => String(v.id) === viewKey) ?? null);
   // Any grid's records can be pivoted, except a bare one's, which has no toolbar to switch from.
   const pivots = !bare && pivotParams(visibleParams(params)).length > 0;
-  const pivotView = pivots && viewKey === "pivot";
+  const pivotView = pivots && !chart && viewKey === "pivot";
+  // Neither has rows to page through.
+  const noRows = pivotView || chart;
   const [printing, setPrinting] = useState<DataRow | null>(null);
   const pickView = (next: string) => {
     setViewKey(next);
     saveGridView(meta.id, next);
-    if (views.some((v) => v.id === next)) return onView?.(next);
-    // A pivot has no rows to pick, so the row buttons must not act on one picked before.
-    if (next === "pivot") setSelected(null);
+    // A pivot or chart has no rows to pick, so the row buttons must not act on one picked before.
+    if (next === "pivot" || next === "chart") setSelected(null);
+    onView?.(next);
   };
   // The column order this person dragged to, by field; columns it doesn't name keep to the end.
   const [order, setOrder] = useState(() => readColumnOrder(meta.id));
@@ -1567,10 +1573,10 @@ export function GridView({
   // The Table | widget view switch: in the toolbar, or (the page's main grid) level with the page's breadcrumb.
   const pageTools = usePageTools();
   const toolsAbove = fill && pageTools ? pageTools : null;
-  const viewSwitch = (pivots || widgetViews.length > 0 || views.length > 0) && (
+  const viewSwitch = (chart ? views.length > 0 : pivots || widgetViews.length > 0 || views.length > 0) && (
     <SlidingButtonGroup
       aria-label={t("View")}
-      value={pivotView ? "pivot" : widgetView ? String(widgetView.id) : "table"}
+      value={chart ? "chart" : pivotView ? "pivot" : widgetView ? String(widgetView.id) : "table"}
       options={[{ id: "table", label: t("Table") }, ...widgetViews.map((v) => ({ id: String(v.id), label: v.widget.name })), ...(pivots ? [{ id: "pivot", label: t("Pivot") }] : []), ...views.map((v) => ({ id: v.id, label: t(v.label) }))]}
       onChange={pickView}
     />
@@ -1749,7 +1755,16 @@ export function GridView({
             />
           )}
 
-          {pivotView ? (
+          {chart ? (
+            <ChartCard
+              metaId={meta.id}
+              title={label}
+              records={{ search, filter: { ...filters, ...fixed }, scope }}
+              reload={reload}
+              height={fillHeight !== undefined ? undefined : 480}
+              className={fillHeight !== undefined ? "min-h-80 flex-1" : undefined}
+            />
+          ) : pivotView ? (
             <PivotView
               metaId={meta.id}
               columns={allColumns}
@@ -2108,7 +2123,7 @@ export function GridView({
           {/* Always shown, even on one page, so it doesn't jump away when a filter narrows the rows. Outside the card,
               like the toolbar: no line, lined up with the card's edges. A bare grid (a subgrid) shows it only when its
               rows don't fit one page, so none are left out of sight. */}
-          {result && !pivotView && (!bare || result.last_page > 1) && (
+          {result && !noRows && (!bare || result.last_page > 1) && (
             <PaginationCardMinimal
               className="grid-controls border-t-0 px-0 pt-3 pb-0 md:px-0"
               page={result.current_page}
@@ -2128,7 +2143,7 @@ export function GridView({
           )}
           {/* While the first page loads: the pager's shape under the skeleton rows (record count left; page,
               size and arrows right), so the rows don't jump when the real pager comes. */}
-          {!result && !error && !bare && !pivotView && (
+          {!result && !error && !bare && !noRows && (
             <div aria-hidden className="grid-controls flex items-center gap-2 pt-3">
               <div className="h-3 w-36 animate-pulse rounded bg-tertiary motion-reduce:animate-none" />
               <div className="ml-auto flex items-center gap-2">

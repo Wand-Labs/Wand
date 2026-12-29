@@ -13,6 +13,7 @@ import { FilterField } from '../../render/GridFilters';
 import { statusColumn } from '../../render/GridView';
 import { MODEL_VIEWS, modelTabsOf, modelViewsOf, type ModelTab, type ModelViewId } from '../../render/ModelView';
 import { OPENABLE } from '../studio/tree';
+import { ChartDesigner } from './ChartDesigner';
 import { DocumentDesigner } from './DocumentDesigner';
 import { MetaLookupField, metaChoices } from './MetaLookupField';
 import { CalendarSettingsPanel, MapSettingsPanel, Panel, POSITION_LABELS, saveConfig, saveView, TabsSettingsPanel, useSaving, viewConfigOf } from './MetaSettings';
@@ -169,10 +170,11 @@ const VIEW_HINTS: Record<ModelViewId, string> = {
   calendar: 'Its records on a calendar by a date field.',
   gantt: 'Its records as bars from a start to an end date.',
   map: 'Its records as pins, by a map field.',
+  chart: 'Its records counted or added up as columns, a line, a pie… It follows the grid’s search and filters.',
 };
 
 /** Which screens a model's records show as besides the table (json_config.views), and each one's fields. */
-export function ModelViewsPanel({ meta }: { meta: Meta }) {
+export function ModelViewsPanel({ meta, options }: { meta: Meta; options: MetaOption[] }) {
   const [on, setOn] = useState<string[]>(() => modelViewsOf(meta).map((v) => v.id));
   const [first, setFirst] = useState(typeof meta.json_config?.open_view === 'string' ? meta.json_config.open_view : '');
   const state = JSON.stringify([on, first]);
@@ -227,6 +229,7 @@ export function ModelViewsPanel({ meta }: { meta: Meta }) {
       {on.includes('calendar') && <CalendarSettingsPanel meta={meta} />}
       {on.includes('gantt') && <TimelineSettingsPanel meta={meta} />}
       {on.includes('map') && <MapSettingsPanel meta={meta} />}
+      {on.includes('chart') && <ChartDesigner meta={meta} options={options} />}
     </div>
   );
 }
