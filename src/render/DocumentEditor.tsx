@@ -15,13 +15,14 @@ import { filesOf } from './FileField';
 import { useDocumentAsset } from './documentAssets';
 import type { Values } from './formValues';
 import { t } from '@/i18n';
+import { isRichText } from '../lib/richText';
 
 import { SkeletonPage } from '@/components/Skeletons';
 const PT = 0.3528; // mm per point
 const FONT_CSS = { sans: '"DejaVu Sans", Verdana, sans-serif', serif: '"DejaVu Serif", Georgia, serif', mono: '"DejaVu Sans Mono", Consolas, monospace' };
 
 /** Typed straight into the page; the rest (lookups, dates, choices, files) open in the side panel. */
-const typedIn = (f: MetaParam) => ['string', 'integer', 'decimal', 'text'].includes(f.data_type) && !(f.is_select && f.ref_meta_id) && !optionsOf(f);
+const typedIn = (f: MetaParam) => ['string', 'integer', 'decimal', 'text'].includes(f.data_type) && !isRichText(f) && !(f.is_select && f.ref_meta_id) && !optionsOf(f);
 
 type Picked = { field: string } | { detail: string } | null;
 

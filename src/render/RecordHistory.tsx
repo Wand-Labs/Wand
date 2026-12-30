@@ -8,6 +8,7 @@ import { Badge } from '@/components/base/badges/badges';
 import { Button } from '@/components/base/buttons/button';
 import type { DetailNode } from './definitions';
 import { t } from '@/i18n';
+import { plainText } from '../lib/richText';
 import { EmptyArt } from '../components/EmptyArt';
 
 import { SkeletonList } from '@/components/Skeletons';
@@ -37,7 +38,7 @@ const SOURCE: Record<RecordLogEntry['source'], string | null> = { form: null, pr
 /** A value as one short line: empty shows as a dash, long text is cut. */
 function shown(v: unknown): string {
   if (v === null || v === undefined || v === '') return '—';
-  const text = typeof v === 'object' ? JSON.stringify(v) : String(v);
+  const text = typeof v === 'object' ? JSON.stringify(v) : plainText(String(v));
   return text.length > 80 ? `${text.slice(0, 77)}…` : text;
 }
 

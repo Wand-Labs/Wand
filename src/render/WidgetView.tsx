@@ -49,6 +49,7 @@ import { MetaView } from './MetaView';
 import { useDrilldown } from './drilldown';
 import { Carousel, Gallery, picturesOf, ratioOf, rowsOf, Tabs } from './widgetParts';
 import { t } from '@/i18n';
+import { textOf } from '../lib/richText';
 import { EmptyArt } from '../components/EmptyArt';
 import { DrawingBlock } from './DrawingView';
 
@@ -693,7 +694,7 @@ export function shown(param: MetaParam | undefined, value: unknown, labels: Map<
   if (param.data_type === 'boolean') return value === true || value === 1 || value === '1' ? t('Yes') : t('No');
   if (param.data_type === 'decimal') return formatNumber(value, 2);
   if (param.data_type === 'integer' && !param.is_select) return formatNumber(value, 0);
-  return String(value);
+  return textOf(param, value);
 }
 
 type Line = { template?: string; style?: string; label?: string };

@@ -378,6 +378,7 @@ export function linkedScreen(field: ParamValues, from: Screen | null): Screen | 
 const FIELD_KINDS: { id: string; label: string; icon: FC<{ className?: string }>; values: ParamValues; forms?: boolean }[] = [
   { id: 'text', label: 'Text', icon: Type01, values: { data_type: 'string' } },
   { id: 'long_text', label: 'Long text', icon: AlignLeft, values: { data_type: 'text' }, forms: true },
+  { id: 'text_editor', label: 'Text editor', icon: Edit05, values: { data_type: 'text', render_type: 'editor' }, forms: true },
   { id: 'integer', label: 'Whole number', icon: Hash01, values: { data_type: 'integer' } },
   { id: 'decimal', label: 'Decimal', icon: Hash02, values: { data_type: 'decimal' } },
   { id: 'date', label: 'Date', icon: Calendar, values: { data_type: 'date' } },

@@ -1,3 +1,4 @@
+import { textOf } from '../lib/richText';
 import { actionLook } from "./actionClass";
 import { usePageTools } from "./pageTools";
 import {
@@ -1425,7 +1426,7 @@ export function GridView({
       ...((row || more) && workflow ? [{ key: "status", label: t("Change status"), icon: GitBranch01, disabled: !row, onSelect: () => row && setChangingStatus(row) }] : []),
       { key: "s1", separator: true as const },
       ...(row && column && value != null && value !== ""
-        ? [{ key: "copy", label: t('Copy {name}', { name: column.label_name || column.param_name }), icon: Copy01, onSelect: () => void navigator.clipboard?.writeText(String(value)) }]
+        ? [{ key: "copy", label: t('Copy {name}', { name: column.label_name || column.param_name }), icon: Copy01, onSelect: () => void navigator.clipboard?.writeText(textOf(column, value)) }]
         : []),
       ...(row && user && row[key] != null
         ? [{ key: "share", label: t("Share to chat"), icon: Send01, onSelect: () => setSharing(shareOf(row, texts)) }]
@@ -1453,7 +1454,7 @@ export function GridView({
 
   /** A row as a chat card: its name and first columns, as shown on screen when the cells were there to read. */
   function shareOf(row: DataRow, texts: Record<string, string> = {}): SharedRecord {
-    const shown = (c: MetaParam) => texts[c.field_path] ?? (row[c.field_path] == null ? "" : String(row[c.field_path]));
+    const shown = (c: MetaParam) => texts[c.field_path] ?? (row[c.field_path] == null ? "" : textOf(c, row[c.field_path]));
     const id = String(row[key]);
     const name = (nameColumn && shown(nameColumn)) || t("Record #{id}", { id });
     return {

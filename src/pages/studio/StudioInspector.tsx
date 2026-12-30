@@ -7,7 +7,7 @@ import { ComboField } from '../../components/ComboField';
 import { AutonumberEditor } from '../metas/AutonumberEditor';
 import { isMultiselect } from '../../render/definitions';
 import { FieldRulesEditor, LineFillEditor } from '../metas/FieldRulesEditor';
-import { FormulaInput, GroupInput, LAYOUT_HINT, MULTISELECT_HINT, GROUP_TYPES, NOT_CALCULATED, renderTypeChoices } from '../metas/MetaParamsPanel';
+import { FormulaInput, GroupInput, LAYOUT_HINT, EDITOR_TYPE, isEditor, MULTISELECT_HINT, GROUP_TYPES, NOT_CALCULATED, renderTypeChoices } from '../metas/MetaParamsPanel';
 import type { ActionKind } from '../../lib/metaApi';
 import { cx } from '@/utils/cx';
 import { MetaLookupField } from '../metas/MetaLookupField';
@@ -310,14 +310,14 @@ export function ParamInspector({
         <Section title={t('Data')}>
           <NativeSelect
             label={t('Data type')}
-            value={isMultiselect(v) ? 'detail:multiselect' : String(v.data_type ?? 'string')}
+            value={isMultiselect(v) ? 'detail:multiselect' : isEditor(v) ? 'text:editor' : String(v.data_type ?? 'string')}
             onChange={(e) => {
               const [data_type, render_type] = e.target.value.split(':');
-              onChange({ data_type, ...(render_type || isMultiselect(v) ? { render_type: render_type ?? null } : {}) });
+              onChange({ data_type, ...(render_type || isMultiselect(v) || isEditor(v) ? { render_type: render_type ?? null } : {}) });
             }}
             hint={isMultiselect(v) ? t(MULTISELECT_HINT) : undefined}
             options={[
-              ...(DATA_TYPES.includes(String(v.data_type)) ? DATA_TYPES : [String(v.data_type), ...DATA_TYPES]).map((d) => ({ value: d, label: d })),
+              ...(DATA_TYPES.includes(String(v.data_type)) ? DATA_TYPES : [String(v.data_type), ...DATA_TYPES]).flatMap((d) => [{ value: d, label: d }, ...(d === 'text' ? [EDITOR_TYPE()] : [])]),
               ...(mode === 'form' || isMultiselect(v) ? [{ value: 'detail:multiselect', label: t('multiselect') }] : []),
             ]}
           />

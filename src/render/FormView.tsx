@@ -19,6 +19,8 @@ import { limitsOf } from './dateLimits';
 import { Input } from '@/components/base/input/input';
 import { DecimalInput } from '@/components/DecimalInput';
 import { TextArea } from '@/components/base/textarea/textarea';
+import { RichEditor } from '../components/RichEditor';
+import { isRichText, textOf } from '../lib/richText';
 import { Toggle } from '@/components/base/toggle/toggle';
 import { formatNumber } from './Cell';
 import { blankLine, DetailSection, detailPayload, isViewOnly, lineAmount, newLines, startLines, type Line } from './DetailLines';
@@ -53,7 +55,7 @@ import { FORM_GRID, FORM_ROW, formSpan, widthOf } from './fieldWidth';
 
 /** A field's place in the form grid: its width (json_config.width), else the whole row when its type needs it. */
 const span = (f: MetaParam) =>
-  formSpan(f, f.render_type === 'textarea' || f.data_type === 'text' || f.data_type === 'boolean' || f.data_type === 'document' || f.data_type === 'map' || isConnector(f) || isFileParam(f));
+  formSpan(f, isRichText(f) || f.render_type === 'textarea' || f.data_type === 'text' || f.data_type === 'boolean' || f.data_type === 'document' || f.data_type === 'map' || isConnector(f) || isFileParam(f));
 
 const pulse = 'animate-pulse motion-reduce:animate-none';
 
@@ -88,7 +90,7 @@ const isNumber = (f: MetaParam) => (f.data_type === 'integer' || f.data_type ===
 
 /** A calculated field's value as it reads: numbers formatted, yes/no for a boolean. */
 const calculatedText = (f: MetaParam, v: string | boolean | undefined) =>
-  typeof v === 'boolean' ? (v ? t('Yes') : t('No')) : v === '' || v === undefined ? '' : isNumber(f) ? formatNumber(Number(v)) : String(v);
+  typeof v === 'boolean' ? (v ? t('Yes') : t('No')) : v === '' || v === undefined ? '' : isNumber(f) ? formatNumber(Number(v)) : textOf(f, v);
 
 /** Rows picked in a grid for its consolidate button, and the grid's filters they were picked under. */
 export type Consolidating = { gridId: number; actionId: number; ids: string[]; filter?: Record<string, string>; scope?: Record<string, string> };
@@ -1197,6 +1199,10 @@ function Field({
 
   if (f.data_type === 'map') {
     return <MapField label={label} labelTooltip={tip} value={String(value)} error={error} isRequired={common.isRequired} isDisabled={isDisabled} popup={f.json_config?.map_popup === true} onChange={onChange} />;
+  }
+
+  if (isRichText(f)) {
+    return <RichEditor {...common} {...locked} value={String(value)} {...typing} />;
   }
 
   if (f.render_type !== 'secret' && (f.render_type === 'textarea' || f.data_type === 'text')) {

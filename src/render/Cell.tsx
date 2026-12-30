@@ -7,6 +7,7 @@ import type { MetaParam } from '../lib/metaApi';
 import { Badge, BadgeWithDot } from '@/components/base/badges/badges';
 import { useLookup } from './definitions';
 import { t } from '@/i18n';
+import { textOf } from '../lib/richText';
 import { dateFormats, formatLocale } from '../lib/dateFormat';
 
 type StatusColor = 'gray' | 'brand' | 'success' | 'warning' | 'error';
@@ -125,7 +126,7 @@ export function Cell({ param, value, lookup }: { param: MetaParam; value: unknow
     case 'integer':
       return <span className="tabular-nums">{formatNumber(value, 0)}</span>;
     default:
-      return <>{String(value)}</>;
+      return <>{textOf(param, value)}</>;
   }
 }
 

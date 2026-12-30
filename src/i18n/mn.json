@@ -3894,5 +3894,19 @@
   "Its first 200 rows, unfiltered, as they print.": "Шүүлтүүргүй эхний 200 мөр, хэвлэгдэх байдлаараа.",
   "Prints once for each group, with its values and totals. Height 0 leaves it out.": "Бүлэг бүрт нэг удаа, утга ба нийлбэртэй нь хэвлэгдэнэ. Өндөр 0 бол хэвлэхгүй.",
   "Prints once for the whole report. Height 0 leaves it out.": "Тайланд нэг удаа хэвлэгдэнэ. Өндөр 0 бол хэвлэхгүй.",
-  "The records of the innermost group. The table runs on to the next page and repeats its heading there.": "Хамгийн доторх бүлгийн бичлэгүүд. Хүснэгт дараагийн хуудас руу үргэлжилж, гарчиг нь тэнд давтагдана."
+  "The records of the innermost group. The table runs on to the next page and repeats its heading there.": "Хамгийн доторх бүлгийн бичлэгүүд. Хүснэгт дараагийн хуудас руу үргэлжилж, гарчиг нь тэнд давтагдана.",
+  "Strikethrough": "Дундуур зураас",
+  "Heading": "Гарчиг",
+  "Subheading": "Дэд гарчиг",
+  "Bulleted list": "Цэгтэй жагсаалт",
+  "Numbered list": "Дугаартай жагсаалт",
+  "Quote": "Ишлэл",
+  "Clear formatting": "Хэлбэржүүлэлтийг арилгах",
+  "Text editor": "Текст засварлагч",
+  "text editor": "текст засварлагч",
+  "Text editor: headings, bold, lists and links": "Текст засварлагч: гарчиг, тод үсэг, жагсаалт, холбоос",
+  "Apply": "Хэрэглэх",
+  "Remove link": "Холбоос арилгах",
+  "Formatting": "Хэлбэржүүлэлт",
+  "Link address": "Холбоосын хаяг"
 }

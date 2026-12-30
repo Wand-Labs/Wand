@@ -14,6 +14,7 @@ import { documentApi } from '../lib/documentApi';
 import { Modal } from '../components/Modal';
 import { downloadCsv, printElement } from './print';
 import { t } from '@/i18n';
+import { textOf } from '../lib/richText';
 import { EmptyArt } from '../components/EmptyArt';
 
 import { SkeletonTable } from '@/components/Skeletons';
@@ -126,7 +127,7 @@ export function StatementView({ def, fixed, scope, initialFilters }: { def: Meta
     const label = labels.get(p.field_path)?.get(String(value));
     if (label) return label;
     if (p.data_type === 'date') return formatDate(String(value));
-    return String(value);
+    return textOf(p, value);
   };
 
   const shownFilters = Object.entries({ ...filters, ...fixed })

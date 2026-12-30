@@ -2,6 +2,8 @@ import { useEffect, useRef, useState, type DragEvent, type ReactNode } from 'rea
 import { Link01, ArrowRight, Calendar, CheckSquare, ChevronDown, Clock, Circle, MarkerPin01, Columns03, Edit01, EyeOff, FilterLines, Folder, Paperclip, PenTool01, Plus, SearchLg, Trash01, UploadCloud02, XClose, Zap } from '@untitledui/icons';
 import { cx } from '@/utils/cx';
 import { pointOf, type MenuPoint } from '../../components/ContextMenu';
+import { RichEditor } from '../../components/RichEditor';
+import { isRichText } from '../../lib/richText';
 import { MENU_ICONS } from '../../render/AppView';
 import { ChartCard, DashboardGrid, cardHeight, spanClass } from '../../render/DashboardView';
 import { DrilldownHost } from '../../render/DrilldownHost';
@@ -574,6 +576,7 @@ function FieldMock({ p, ctx }: { p: ParamNode; ctx: CanvasCtx }) {
         </span>
       );
     case 'text':
+      if (isRichText(v)) return <div inert><RichEditor aria-label={nodeLabel(p)} value={v.default_value ?? ''} onChange={() => {}} /></div>;
       return <div className={cx(box, 'h-20 items-start pt-2')}>{v.default_value || t('Write here…')}</div>;
     case 'date':
     case 'datetime':
