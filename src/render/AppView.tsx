@@ -218,11 +218,11 @@ export function AppView({ def, home = '/', children, activePath, paths: screenPa
   const { def: screenDef } = useMetaDef(menuStyle === 'header' && !children ? current?.ref_meta_id : null);
   const selfTitled = ['dashboard', 'form'].includes(screenDef?.meta.type?.code ?? '');
   const heading = menuStyle === 'header' && current && (!current.ref_meta_id || screenDef) && !selfTitled ? { title: menuLabel(current), description: screenDef?.meta.description } : undefined;
-  // The app's brand: its uploaded picture, round in the header's pill. With none (or its icon
-  // switched off), the Wand mark, in its own indigo whatever the app's theme; the header's pill
+  // The app's brand: its picture or drawn logo, round in the header's pill. With its icon
+  // switched off, the Wand mark, in its own indigo whatever the app's theme; the header's pill
   // holds it small, white in a brand circle.
   const mark =
-    def.meta.image_path && def.meta.json_config?.show_icon !== false ? (
+    def.meta.json_config?.show_icon !== false ? (
       <AppImage app={def.meta} variant="icon" className={menuStyle === 'header' ? 'size-9 shrink-0 rounded-full' : 'size-8 shrink-0 rounded-lg ring-1 ring-black/5'} />
     ) : menuStyle === 'header' ? (
       <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-brand-solid">

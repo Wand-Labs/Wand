@@ -1789,8 +1789,8 @@ export function AppPicturePanel({ meta }: { meta: Meta }) {
         <AppPictureRow
           kind="icon"
           title={t('Icon')}
-          hint={t('Square. None: the Wand logo.')}
-          preview={(faded) => <AppImage app={paths} variant="icon" className={cx('size-16 shrink-0 rounded-xl ring-1 ring-secondary transition-opacity', faded && 'opacity-35')} />}
+          hint={t('Square. None: a drawn logo.')}
+          preview={(faded) => <AppImage app={{ ...paths, id: meta.id }} variant="icon" className={cx('size-16 shrink-0 rounded-xl ring-1 ring-secondary transition-opacity', faded && 'opacity-35')} />}
           has={!!paths.image_path}
           shown={config.show_icon !== false}
           busy={busy}
@@ -1803,7 +1803,7 @@ export function AppPicturePanel({ meta }: { meta: Meta }) {
           title={t('Cover')}
           hint={t('Wide, about 16 × 7.')}
           preview={(faded) => (
-            <AppImage app={paths} variant="cover" className={cx('aspect-[16/7] w-full max-w-xs shrink-0 rounded-xl ring-1 ring-secondary transition-opacity', faded && 'opacity-35')} />
+            <AppImage app={{ ...paths, id: meta.id }} variant="cover" className={cx('aspect-[16/7] w-full max-w-xs shrink-0 rounded-xl ring-1 ring-secondary transition-opacity', faded && 'opacity-35')} />
           )}
           has={!!paths.cover_path}
           shown={config.show_cover !== false}
