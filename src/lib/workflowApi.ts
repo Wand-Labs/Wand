@@ -9,6 +9,8 @@ export interface WfmStatus {
   /** A palette name: gray, blue, red, purple, amber, green. */
   color: string | null;
   meta_id: number | null;
+  /** People can't change or delete records in it, only move them on. */
+  is_locked?: boolean;
   /** Null: a global status, a ready-made one a workflow copies. */
   workflow_meta_id: number | null;
 }
@@ -65,7 +67,7 @@ export interface RecordState {
   log: StatusLog[];
 }
 
-export type StatusInput = Partial<Pick<WfmStatus, 'code' | 'name' | 'label_name' | 'color' | 'meta_id'>>;
+export type StatusInput = Partial<Pick<WfmStatus, 'code' | 'name' | 'label_name' | 'color' | 'meta_id' | 'is_locked'>>;
 export type TransitionInput = Partial<Omit<WfmTransition, 'id' | 'workflow_meta_id'>>;
 
 const json = (method: string, body: unknown) => ({ method, body: JSON.stringify(body) });

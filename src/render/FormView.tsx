@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { ArrowLeft, ArrowRight, Check, CheckCircle, ClockRewind, Plus, Printer } from '@untitledui/icons';
+import { Lock01, ArrowLeft, ArrowRight, Check, CheckCircle, ClockRewind, Plus, Printer } from '@untitledui/icons';
 import { Tab, TabList, TabPanel, Tabs } from '@/components/application/tabs/tabs';
 import { cx } from '@/utils/cx';
 import { Modal } from '../components/Modal';
@@ -167,6 +167,8 @@ export function FormView({
 
   const [values, setValues] = useState<Values | null>(null);
   const [lines, setLines] = useState<Record<string, Line[]>>({});
+  // The name of the status that locks the record (backend: WfmStatus::locking): the form only shows it.
+  const [lockedBy, setLockedBy] = useState<string | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string[]>>({});
@@ -227,7 +229,7 @@ export function FormView({
   const vars = varsOf({ values: values ?? {}, lines });
   // What scripts said, with the fields' own criteria (fieldRules).
   const hidden = new Set([...scriptHidden, ...fields.filter((f) => isHidden(f, vars)).map((f) => f.field_path)]);
-  const locked = new Set([...scriptLocked, ...fields.filter((f) => isLocked(f, vars)).map((f) => f.field_path)]);
+  const locked = new Set([...scriptLocked, ...fields.filter((f) => lockedBy || isLocked(f, vars)).map((f) => f.field_path)]);
   const requiredBy: Record<string, boolean> = { ...Object.fromEntries(fields.filter((f) => isNeeded(f, vars)).map((f) => [f.field_path, true])), ...scriptRequired };
   /** Whether the form asks for this field: as a script said (required()), else its settings. */
   const isRequired = (f: MetaParam) => requiredBy[f.field_path] ?? f.is_required;
@@ -364,6 +366,7 @@ export function FormView({
     };
 
     if (!currentId) {
+      setLockedBy(null);
       filled.then((values) => {
         if (!live) return;
         // Lines it brings (a consolidate's merged lines) replace the empty first line.
@@ -378,6 +381,7 @@ export function FormView({
     } else {
       Promise.all([dataApi.get(def.meta.id, currentId), filled]).then(([row, values]) => {
         if (!live) return;
+        setLockedBy(typeof row._locked === 'string' ? row._locked : null);
         opened.current = Object.fromEntries(Object.entries({ ...row, ...values }).filter(([, v]) => typeof v !== 'object' || v === null));
         return start(startValues(fields, { ...row, ...values }), Object.fromEntries(tree.map((n) => [n.detail.field_path, startLines(n, row[n.detail.field_path])])));
       }, fail);
@@ -619,12 +623,12 @@ export function FormView({
   function onSubmit(e: FormEvent) {
     e.preventDefault();
     if (midStep) goNext();
-    else submit('save');
+    else if (!lockedBy) submit('save');
   }
-  const canAdd = !isSettings && config.save_and_add !== false && (embedded || !!currentId);
+  const canAdd = !isSettings && !lockedBy && config.save_and_add !== false && (embedded || !!currentId);
   // Like the buttons: on a wizard step before the last both go Next; without Save and add, Ctrl+Shift+S just saves.
   shortcut.current = (kind) => {
-    if (saving || printing || editing || showHistory) return;
+    if (saving || printing || editing || showHistory || lockedBy) return;
     if (midStep) goNext();
     else submit(kind === 'add' && canAdd ? 'add' : 'save');
   };
@@ -733,12 +737,12 @@ export function FormView({
     if (n.def.meta.table_name === 'gl_book_dtl') {
       return (
         <div key={field} className={FORM_ROW}>
-          <DetailSection node={n} lines={own} errors={fieldErrors} onChange={onChange} />
+          <DetailSection node={n} lines={own} errors={fieldErrors} isDisabled={!!lockedBy} onChange={onChange} />
           <GlBalance lines={own} />
         </div>
       );
     }
-    return <DetailSection key={field} node={n} lines={own} errors={fieldErrors} onChange={onChange} />;
+    return <DetailSection key={field} node={n} lines={own} errors={fieldErrors} isDisabled={!!lockedBy} onChange={onChange} />;
   };
 
   /** Fields and details as the form's grid (four columns: fields take a quarter, half or whole row). */
@@ -806,6 +810,12 @@ export function FormView({
     <form ref={formRef} onSubmit={onSubmit} className="modal-split space-y-5 tabular-nums animate-in fade-in duration-200 motion-reduce:animate-none">
       <div className="modal-scroll space-y-5">
         {error && <Alert>{error}</Alert>}
+        {lockedBy && (
+          <p role="status" className="flex items-center gap-2 rounded-xl bg-secondary p-4 text-sm text-secondary ring-1 ring-secondary ring-inset">
+            <Lock01 className="size-5 shrink-0 text-fg-quaternary" aria-hidden="true" />
+            {t('This record is "{status}", so it can\'t be changed.', { status: lockedBy })}
+          </p>
+        )}
         {notes.length > 0 && (
           <div role="status" className="space-y-1 rounded-xl bg-secondary p-4 text-sm text-secondary ring-1 ring-secondary ring-inset">
             {notes.map((n, i) => (
@@ -871,7 +881,7 @@ export function FormView({
             {t('Save and add')}
           </Button>
         )}
-        {printDef && !midStep && (
+        {printDef && !midStep && !lockedBy && (
           <Button size="xs" color="secondary" iconLeading={Printer} isDisabled={saving} onPress={() => submit('print')}>
             {t('Save and print')}
           </Button>
@@ -880,7 +890,7 @@ export function FormView({
           <Button size="xs" type="submit" iconTrailing={ArrowRight}>
             {t('Next')}
           </Button>
-        ) : (
+        ) : lockedBy ? null : (
           <Button
             size="xs"
             type="submit"

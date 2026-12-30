@@ -54,6 +54,10 @@ interface StepDraft {
   process_id: string;
   at: Spot;
   values: Mapping[];
+  /** The status whose move runs it; null: a new record. */
+  onStatus: number | null;
+  /** A get's message when it finds a row: everything stops. */
+  stop: string | null;
 }
 
 interface TransitionDraft {
@@ -99,7 +103,7 @@ function toDrafts(flow: ProcessFlow): { main: Spot; steps: StepDraft[]; transiti
       if (fromStep) return { target: target_path, from: byOrder.get(Number(fromStep[1])) ?? MAIN, field: fromStep[2] };
       return { target: target_path, from: ledBy, field: path };
     });
-    return { key: key(s.id), process_id: String(s.process_id), at: s.pos_x != null && s.pos_y != null ? { x: s.pos_x, y: s.pos_y } : stepSpot(i), values };
+    return { key: key(s.id), process_id: String(s.process_id), at: s.pos_x != null && s.pos_y != null ? { x: s.pos_x, y: s.pos_y } : stepSpot(i), values, onStatus: s.on_status_id, stop: s.stop_message };
   });
   return { main: flow.main_at ?? { x: 24, y: 24 }, steps, transitions };
 }
@@ -130,6 +134,7 @@ export function ProcessFlowPanel({
   const [main, setMain] = useState<Spot>({ x: 24, y: 24 });
   const [steps, setSteps] = useState<StepDraft[] | null>(null);
   const [transitions, setTransitions] = useState<TransitionDraft[]>([]);
+  const [statuses, setStatuses] = useState<ProcessFlow['statuses']>([]);
   const [ports, setPorts] = useState<ProcessPorts>({});
   const [error, setError] = useState<string | null>(null);
   const [dirty, setDirty] = useState(false);
@@ -178,6 +183,7 @@ export function ProcessFlowPanel({
     setMain(drafts.main);
     setSteps(drafts.steps);
     setTransitions(drafts.transitions);
+    setStatuses(flow.statuses);
     setDirty(false);
   }
 
@@ -333,9 +339,10 @@ export function ProcessFlowPanel({
     touch();
   }
 
-  /** A step now runs another meta: what went into it and what it passed on no longer fit. */
-  function changeStep(key: string, processId: string) {
-    setSteps((list) => list!.map((s) => (s.key === key ? { ...s, process_id: processId, values: [] } : { ...s, values: s.values.filter((v) => v.from !== key) })));
+  /** A step's settings; one that now runs another meta: what went into it and what it passed on no longer fit. */
+  function changeStep(key: string, { process_id, onStatus, stop }: Pick<StepDraft, 'process_id' | 'onStatus' | 'stop'>) {
+    const other = stepByKey.get(key)?.process_id !== process_id;
+    setSteps((list) => list!.map((s) => (s.key === key ? { ...s, process_id, onStatus, stop, values: other ? [] : s.values } : other ? { ...s, values: s.values.filter((v) => v.from !== key) } : s)));
     touch();
   }
 
@@ -347,7 +354,7 @@ export function ProcessFlowPanel({
 
   function addSteps(processIds: string[]) {
     const right = Math.max(...nodes.map((n) => spotOf(n).x + NODE_W));
-    setSteps((list) => [...list!, ...processIds.map((processId, i) => ({ key: newKey(), process_id: processId, at: { x: right + 100 + i * (NODE_W + 60), y: main.y }, values: [] }))]);
+    setSteps((list) => [...list!, ...processIds.map((processId, i) => ({ key: newKey(), process_id: processId, at: { x: right + 100 + i * (NODE_W + 60), y: main.y }, values: [], onStatus: null, stop: null }))]);
     touch();
   }
 
@@ -363,6 +370,8 @@ export function ProcessFlowPanel({
             process_id: Number(s.process_id),
             x: s.at.x,
             y: s.at.y,
+            on_status_id: s.onStatus,
+            stop_message: s.stop?.trim() || null,
             behaviours: s.values
               .filter((v) => v.from === FIXED || v.field)
               .map((v) => ({ target_path: v.target, source_path: v.from === FIXED ? `=${v.field}` : v.from === MAIN ? `main.${v.field}` : `step:${v.from}.${v.field}` })),
@@ -381,6 +390,10 @@ export function ProcessFlowPanel({
 
   const flows = transitions.map((item) => ({ item, ...curve(flowOut(item.source || MAIN), flowIn(item.target)) }));
   const starters = steps.filter((s) => !transitions.some((item) => item.target === s.key));
+  const statusName = (id: number | null) => {
+    const s = statuses.find((x) => x.id === id);
+    return s ? s.label_name || s.name : null;
+  };
   const lines = steps.flatMap((s) =>
     s.values
       .filter((v) => v.from === MAIN || stepByKey.has(v.from))
@@ -429,6 +442,8 @@ export function ProcessFlowPanel({
           <span className="min-w-0 flex-1">
             <span className="block truncate text-sm font-semibold text-primary">{nodeName(node)}</span>
             <span className="block truncate text-[11px] text-quaternary">
+              {!isMain && statusName(step!.onStatus) && <span className="font-medium text-brand-secondary">{t('On {status}', { status: statusName(step!.onStatus)! })} · </span>}
+              {step?.stop && <span className="font-medium text-error-primary">{t('Stops')} · </span>}
               {isMain ? t('Saved by people') : option?.type ? t(STEP_TYPES[option.type] ?? option.type) : t('Double-click to pick')}
               {/* The meta's id, to find it on the Metas page or in scripts. */}
               {(isMain || step?.process_id) && <span className="tabular-nums"> · #{isMain ? meta.id : step!.process_id}</span>}
@@ -540,6 +555,7 @@ export function ProcessFlowPanel({
             </Tooltip>
           </h2>
           <p className={embedded ? 'sr-only' : 'mt-1 max-w-3xl text-sm text-tertiary'}>
+            {statuses.length > 0 && `${t('A step can also run when a record moves to a status: double-click it.')} `}
             {t('When {name} saves a new record, or a new line is added on a form that uses {name} for its lines, these forms and models save one too, these stage queries run and these gets read a record, in the same go. If any of them refuses, nothing is saved.', {
               name: meta.name,
             })}
@@ -572,7 +588,7 @@ export function ProcessFlowPanel({
             // Handled here: the page around doesn't also add it to the form.
             e.preventDefault();
             const at = point(e);
-            setSteps((list) => [...list!, { key: newKey(), process_id: String(id), at: { x: Math.max(0, Math.round(at.x - NODE_W / 2)), y: Math.max(0, Math.round(at.y - HEAD / 2)) }, values: [] }]);
+            setSteps((list) => [...list!, { key: newKey(), process_id: String(id), at: { x: Math.max(0, Math.round(at.x - NODE_W / 2)), y: Math.max(0, Math.round(at.y - HEAD / 2)) }, values: [], onStatus: null, stop: null }]);
             touch();
           }}
           style={{ backgroundImage: 'radial-gradient(var(--color-border-secondary) 1px, transparent 1px)', backgroundSize: '20px 20px' }}
@@ -707,9 +723,11 @@ export function ProcessFlowPanel({
         <StepEditor
           step={editingStep}
           choices={choices}
+          statuses={statuses}
+          led={transitions.some((item) => item.target === editingStep.key && item.source)}
           onClose={() => setEditingStep(null)}
-          onSave={(processId) => {
-            if (processId !== editingStep.process_id) changeStep(editingStep.key, processId);
+          onSave={(step) => {
+            changeStep(editingStep.key, step);
             setEditingStep(null);
           }}
           onDelete={() => {
@@ -754,12 +772,32 @@ export function ProcessFlowPanel({
   );
 }
 
-function StepEditor({ step, choices, onClose, onSave, onDelete }: { step: StepDraft; choices: MetaOption[]; onClose: () => void; onSave: (processId: string) => void; onDelete: () => void }) {
+function StepEditor({
+  step,
+  choices,
+  statuses,
+  led,
+  onClose,
+  onSave,
+  onDelete,
+}: {
+  step: StepDraft;
+  choices: MetaOption[];
+  statuses: ProcessFlow['statuses'];
+  /** Another step leads to it, so it runs after that one, whatever started the flow. */
+  led: boolean;
+  onClose: () => void;
+  onSave: (step: Pick<StepDraft, 'process_id' | 'onStatus' | 'stop'>) => void;
+  onDelete: () => void;
+}) {
   const [processId, setProcessId] = useState(step.process_id);
+  const [onStatus, setOnStatus] = useState(step.onStatus);
+  const [stop, setStop] = useState(step.stop ?? '');
+  const isGet = choices.find((c) => String(c.id) === processId)?.type === 'get';
 
   function onSubmit(e: FormEvent) {
     e.preventDefault();
-    if (processId) onSave(processId);
+    if (processId) onSave({ process_id: processId, onStatus: led ? null : onStatus, stop: isGet ? stop : null });
   }
 
   return (
@@ -773,6 +811,23 @@ function StepEditor({ step, choices, onClose, onSave, onDelete }: { step: StepDr
           hint={t('Picking another one clears the values going into it and coming out of it.')}
           items={metaChoices(choices)}
         />
+        {!led && statuses.length > 0 && (
+          <NativeSelect
+            label={t('Runs when')}
+            value={onStatus === null ? '' : String(onStatus)}
+            onChange={(e) => setOnStatus(e.target.value ? Number(e.target.value) : null)}
+            options={[{ value: '', label: t('A new record is saved') }, ...statuses.map((s) => ({ value: String(s.id), label: t('It moves to {status}', { status: s.label_name || s.name }) }))]}
+          />
+        )}
+        {isGet && (
+          <Input
+            label={t('Stop with a message')}
+            value={stop}
+            onChange={setStop}
+            placeholder={t('Not enough {item} in stock')}
+            hint={t('When this get finds a record, nothing is saved or moved and people read this. {column} is a column of its query. Empty: it never stops.')}
+          />
+        )}
         <div className="flex items-center justify-between gap-3 border-t border-secondary pt-4">
           <Button size="sm" color="tertiary-destructive" onPress={onDelete}>
             {t('Remove step')}

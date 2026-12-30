@@ -133,7 +133,7 @@ export function WorkflowDesigner({
     const madeMoves = new Map<number, Promise<WfmTransition>>();
     const calls: Promise<unknown>[] = [];
     for (const x of p.newStatuses) {
-      const call = workflowApi.createStatus(meta.id, { code: x.code, name: x.name, label_name: x.label_name, color: x.color, meta_id: x.meta_id }, `s${-x.id}`);
+      const call = workflowApi.createStatus(meta.id, { code: x.code, name: x.name, label_name: x.label_name, color: x.color, meta_id: x.meta_id, is_locked: x.is_locked }, `s${-x.id}`);
       madeStatuses.set(x.id, call);
       calls.push(call);
     }
@@ -313,7 +313,7 @@ export function WorkflowDesigner({
     // A global status's copy, from its menu in the list.
     const c = addSignal.copy;
     if (c)
-      return void addStatus({ code: freeCode(c.code), name: c.name, label_name: c.label_name, color: c.color, meta_id: c.meta_id }).catch((err) =>
+      return void addStatus({ code: freeCode(c.code), name: c.name, label_name: c.label_name, color: c.color, meta_id: c.meta_id, is_locked: c.is_locked }).catch((err) =>
         setError(err instanceof ApiError ? err.message : t('The status could not be added.')),
       );
     if (!addSignal.name) return setEditingStatus('new');
@@ -447,7 +447,7 @@ export function WorkflowDesigner({
     const near = prevId === undefined ? null : prevId ? rects.get(prevId)! : startRect;
     const at = near ? { x: near.x + near.w + 80, y: near.y + near.h / 2 - nodeH / 2 } : { x: Math.max(0, Math.round(p.x - 40)), y: Math.max(0, Math.round(p.y - nodeH / 2)) };
     try {
-      const copy = await addStatus({ code: freeCode(from.code), name: from.name, label_name: from.label_name, color: from.color, meta_id: from.meta_id }, false, at);
+      const copy = await addStatus({ code: freeCode(from.code), name: from.name, label_name: from.label_name, color: from.color, meta_id: from.meta_id, is_locked: from.is_locked }, false, at);
       if (prevId !== undefined) await addMove(prevId, copy.id);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : t('The status could not be added.'));
@@ -486,7 +486,7 @@ export function WorkflowDesigner({
     setTransitions((list) => list.filter((x) => x.id !== id));
   }
 
-  async function addStatus(input: { code: string; name: string; label_name: string | null; color: string | null; meta_id: number | null }, global = false, at?: Point) {
+  async function addStatus(input: { code: string; name: string; label_name: string | null; color: string | null; meta_id: number | null; is_locked?: boolean }, global = false, at?: Point) {
     const s: WfmStatus = global
       ? await workflowApi.createGlobalStatus(input)
       : holding
@@ -977,7 +977,7 @@ function useSave() {
  * that right on it to exactly these roles, keeping the other right of each role as it was.
  */
 /** A status's changes held for the project page's Save button. */
-type StatusDraft = { name: string; code: string; label: string; color: string; formId: string; see: number[] | null; enter: number[] | null };
+type StatusDraft = { name: string; code: string; label: string; color: string; formId: string; isLocked: boolean; see: number[] | null; enter: number[] | null };
 
 function useStatusRights(workflowId: number) {
   const [roles, setRoles] = useState<Role[] | null>(null);
@@ -1032,7 +1032,7 @@ function StatusEditor({
   workflowId: number;
   forms: MetaOption[];
   onClose: () => void;
-  onSave: (input: { code: string; name: string; label_name: string | null; color: string | null; meta_id: number | null }) => Promise<WfmStatus>;
+  onSave: (input: { code: string; name: string; label_name: string | null; color: string | null; meta_id: number | null; is_locked?: boolean }) => Promise<WfmStatus>;
   onDelete: () => Promise<void>;
 }) {
   const [name, setName] = useState(status?.name ?? '');
@@ -1040,6 +1040,7 @@ function StatusEditor({
   const [label, setLabel] = useState(status?.label_name ?? '');
   const [color, setColor] = useState(status?.color ?? 'blue');
   const [formId, setFormId] = useState(status?.meta_id ? String(status.meta_id) : '');
+  const [isLocked, setIsLocked] = useState(!!status?.is_locked);
   const [confirming, setConfirming] = useState(false);
   const save = useSave();
   const remove = useSave();
@@ -1051,7 +1052,7 @@ function StatusEditor({
   function onSubmit(e: FormEvent) {
     e.preventDefault();
     save.run(async () => {
-      const saved = await onSave({ code: code.trim(), name: name.trim(), label_name: label || null, color, meta_id: formId ? Number(formId) : null });
+      const saved = await onSave({ code: code.trim(), name: name.trim(), label_name: label || null, color, meta_id: formId ? Number(formId) : null, is_locked: isLocked });
       await access.saveRight(saved.id, 'can_see', shownSeeing);
       onClose();
     });
@@ -1103,6 +1104,7 @@ function StatusEditor({
             labelTooltip={t("Opened for the record when it moves into this status, e.g. to ask why it was rejected. Saving it completes the move.")}
             items={metaChoices(forms)}
           />
+          <Toggle isSelected={isLocked} onChange={setIsLocked} label={t('Lock its records')} hint={t("People can't change or delete a record in this status, only move it on.")} />
           {access.roles && access.rights && (
             <RoleLines
               roles={access.roles}
@@ -1179,6 +1181,7 @@ function StatusPanel({
   const [label, setLabel] = useState(draft?.label ?? status.label_name ?? '');
   const [color, setColor] = useState(draft?.color ?? status.color ?? 'gray');
   const [formId, setFormId] = useState(draft?.formId ?? (status.meta_id ? String(status.meta_id) : ''));
+  const [isLocked, setIsLocked] = useState(draft?.isLocked ?? !!status.is_locked);
   // Role lists changed and held for the Save button (null: as saved).
   const [see, setSee] = useState<number[] | null>(draft?.see ?? null);
   const [enter, setEnter] = useState<number[] | null>(draft?.enter ?? null);
@@ -1187,9 +1190,9 @@ function StatusPanel({
   const remove = useSave();
   const access = useStatusRights(workflowId);
 
-  const input = { code: code.trim(), name: name.trim(), label_name: label.trim() || null, color, meta_id: formId ? Number(formId) : null };
+  const input = { code: code.trim(), name: name.trim(), label_name: label.trim() || null, color, meta_id: formId ? Number(formId) : null, is_locked: isLocked };
   const same =
-    input.code === status.code && input.name === status.name && input.label_name === (status.label_name ?? null) && input.color === (status.color ?? 'gray') && input.meta_id === (status.meta_id ?? null);
+    input.code === status.code && input.name === status.name && input.label_name === (status.label_name ?? null) && input.color === (status.color ?? 'gray') && input.meta_id === (status.meta_id ?? null) && input.is_locked === !!status.is_locked;
   const codeTaken = taken.includes(input.code);
   const ready = !!input.name && !!input.code && !codeTaken;
   const held = usePendingSave(
@@ -1206,7 +1209,7 @@ function StatusPanel({
       setSee(null);
       setEnter(null);
     },
-    { name, code, label, color, formId, see, enter } satisfies StatusDraft,
+    { name, code, label, color, formId, isLocked, see, enter } satisfies StatusDraft,
   );
   const onLookRef = useRef(onLook);
   onLookRef.current = onLook;
@@ -1217,7 +1220,7 @@ function StatusPanel({
   useEffect(() => {
     if (local && !same && ready) onSaved({ ...status, ...input });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [local, input.code, input.name, input.label_name, input.color, input.meta_id, ready]);
+  }, [local, input.code, input.name, input.label_name, input.color, input.meta_id, input.is_locked, ready]);
   // Saves 800ms after the last change, while it is complete.
   const latest = useRef(input);
   latest.current = input;
@@ -1228,7 +1231,7 @@ function StatusPanel({
     }, 800);
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [input.code, input.name, input.label_name, input.color, input.meta_id, ready]);
+  }, [input.code, input.name, input.label_name, input.color, input.meta_id, input.is_locked, ready]);
 
   const rights = access.roles && access.rights;
   return (
@@ -1279,6 +1282,7 @@ function StatusPanel({
               labelTooltip={t('Opened for the record when it moves into this status, e.g. to ask why it was rejected. Saving it completes the move.')}
               items={metaChoices(forms)}
             />
+            <Toggle isSelected={isLocked} onChange={setIsLocked} label={t('Lock its records')} hint={t("People can't change or delete a record in this status, only move it on.")} />
             <Button size="sm" color="tertiary-destructive" onPress={() => setConfirming(true)}>
               {t('Delete status')}
             </Button>

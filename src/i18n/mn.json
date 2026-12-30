@@ -3863,5 +3863,17 @@
   "Testing {name} ({n} of {total})…": "{name} шалгаж байна ({total}-с {n})…",
   "{total} tested, {n} with something to look at.": "{total} шалгасан, {n} нь анхаарах зүйлтэй.",
   "Everything works.": "Бүгд ажиллаж байна.",
-  "Not tested: form scripts, files and outside services. \"Check\" may be right as it is, such as a form refusing sample values.": "Шалгаагүй: формын скрипт, файл, гадны үйлчилгээ. \"Шалгах\" гэдэг нь зөв байж ч болно, жишээ нь форм жишээ утгыг хүлээж аваагүй."
+  "Not tested: form scripts, files and outside services. \"Check\" may be right as it is, such as a form refusing sample values.": "Шалгаагүй: формын скрипт, файл, гадны үйлчилгээ. \"Шалгах\" гэдэг нь зөв байж ч болно, жишээ нь форм жишээ утгыг хүлээж аваагүй.",
+  "On {status}": "{status} болоход",
+  "Stops": "Зогсооно",
+  "Runs when": "Хэзээ ажиллах",
+  "A new record is saved": "Шинэ бичлэг хадгалахад",
+  "It moves to {status}": "{status} төлөвт шилжихэд",
+  "Stop with a message": "Мэдэгдэл өгч зогсоох",
+  "Not enough {item} in stock": "{item} агуулахад хүрэлцэхгүй",
+  "When this get finds a record, nothing is saved or moved and people read this. {column} is a column of its query. Empty: it never stops.": "Энэ get бичлэг олбол юу ч хадгалагдаж, шилжихгүй бөгөөд хүмүүс үүнийг харна. {column} нь query-ийн багана. Хоосон бол хэзээ ч зогсоохгүй.",
+  "A step can also run when a record moves to a status: double-click it.": "Алхам нь бичлэг төлөвт шилжихэд ч ажиллаж болно: алхам дээр давхар дарна уу.",
+  "Lock its records": "Бичлэгийг түгжих",
+  "People can't change or delete a record in this status, only move it on.": "Энэ төлөвт байгаа бичлэгийг засаж, устгах боломжгүй, зөвхөн дараагийн төлөвт шилжүүлнэ.",
+  "This record is \"{status}\", so it can't be changed.": "Энэ бичлэг \"{status}\" төлөвтэй тул засах боломжгүй."
 }
