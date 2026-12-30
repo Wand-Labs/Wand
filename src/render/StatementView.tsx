@@ -10,6 +10,8 @@ import { Cell, formatDate, formatNumber } from './Cell';
 import { title, useLookupLabels, visibleParams, type MetaDef } from './definitions';
 import { drilldownOf, drillParams, useDrilldown } from './drilldown';
 import { GridFilters, type Filters } from './GridFilters';
+import { documentApi } from '../lib/documentApi';
+import { Modal } from '../components/Modal';
 import { downloadCsv, printElement } from './print';
 import { t } from '@/i18n';
 import { EmptyArt } from '../components/EmptyArt';
@@ -65,7 +67,8 @@ const isNumeric = (p: MetaParam) => (p.data_type === 'integer' || p.data_type ==
  * group with subtotals for the columns whose json_config.aggregate says how, and a grand
  * total over every matching record. json_config.show_details: false shows one line per
  * group instead of the records. Filters are the params marked is_criteria; it prints and
- * downloads as CSV. A drilldown on the statement opens from each record; one on a column
+ * downloads as CSV; with a print layout (json_config.layout) it prints as the PDF made from it,
+ * its report, page and group bands around the rows. A drilldown on the statement opens from each record; one on a column
  * opens from that column's values.
  *
  * fixed: filter values set from outside, e.g. by a drilldown.
@@ -81,6 +84,9 @@ export function StatementView({ def, fixed, scope, initialFilters }: { def: Meta
   const [error, setError] = useState<string | null>(null);
   const [exporting, setExporting] = useState(false);
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
+  const [printing, setPrinting] = useState(false);
+  /** The PDF of its layout, open. */
+  const [pdf, setPdf] = useState<string | null>(null);
   const paper = useRef<HTMLDivElement>(null);
   const drill = useDrilldown();
   const rowDrill = drill ? drilldownOf(config) : null;
@@ -139,6 +145,21 @@ export function StatementView({ def, fixed, scope, initialFilters }: { def: Meta
       setError(err instanceof ApiError ? err.message : t('The statement could not be exported.'));
     } finally {
       setExporting(false);
+    }
+  }
+
+  useEffect(() => () => void (pdf && URL.revokeObjectURL(pdf)), [pdf]);
+
+  /** In its designed layout (json_config.layout) as a PDF; without one, the page as it is. */
+  async function print() {
+    if (!config.layout) return printElement(paper.current, title(meta));
+    setPrinting(true);
+    try {
+      setPdf(await documentApi.statement(meta.id, { filter: { ...filters, ...fixed }, scope }));
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : t('The PDF could not be made.'));
+    } finally {
+      setPrinting(false);
     }
   }
 
@@ -248,7 +269,7 @@ export function StatementView({ def, fixed, scope, initialFilters }: { def: Meta
           <Button size="sm" color="secondary" iconLeading={Download01} isDisabled={!result?.rows.length} onPress={exportCsv}>
             {t('CSV')}
           </Button>
-          <Button size="sm" color="secondary" iconLeading={Printer} isDisabled={!result?.rows.length} onPress={() => printElement(paper.current, title(meta))}>
+          <Button size="sm" color="secondary" iconLeading={Printer} isDisabled={!result?.rows.length} isLoading={printing} onPress={print}>
             {t('Print')}
           </Button>
         </div>
@@ -317,6 +338,12 @@ export function StatementView({ def, fixed, scope, initialFilters }: { def: Meta
           </>
         )}
       </div>
+
+      {pdf && (
+        <Modal title={title(meta)} onClose={() => setPdf(null)} size="xl">
+          <iframe title={title(meta)} src={pdf} className="h-[75vh] w-full rounded-lg ring-1 ring-secondary" />
+        </Modal>
+      )}
     </div>
   );
 }

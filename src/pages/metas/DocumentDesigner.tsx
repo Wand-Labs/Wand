@@ -31,6 +31,7 @@ import {
   ZoomOut,
 } from '@untitledui/icons';
 import { ApiError } from '../../lib/api';
+import { sessionApi } from '../../lib/sessionApi';
 import { metaApi, type Meta, type MetaParam } from '../../lib/metaApi';
 import {
   documentApi,
@@ -139,6 +140,18 @@ interface FieldInfo {
 /** Params that print as a table of lines: a report's details, a model's workspace sections. */
 const LINES = ['detail', 'subgrid'];
 
+/** A statement's fixed bands, by role; a group's names its column. */
+const roleLabel = (s: Section, fields: FieldInfo[]): string | null => {
+  if (s.kind !== 'free' || !s.role) return null;
+  const group = fields.find((f) => f.path === s.group)?.label ?? s.group ?? '';
+  return {
+    report_header: t('Report header'),
+    report_footer: t('Report footer'),
+    group_header: t('Group header: {group}', { group }),
+    group_footer: t('Group footer: {group}', { group }),
+  }[s.role];
+};
+
 export function DocumentDesigner({ meta }: { meta: Meta }) {
   const [layout, setLayoutState] = useState<Layout | null>(null);
   const [saved, setSaved] = useState('');
@@ -163,8 +176,12 @@ export function DocumentDesigner({ meta }: { meta: Meta }) {
   const [recordId, setRecordId] = useState<string | null>(null);
   const [importing, setImporting] = useState(false);
   const { def } = useMetaDef(meta.id);
+  // A statement prints as a whole: its sections are its report and group bands around its rows.
+  const statement = meta.type?.code === 'statement';
+  const [session, setSession] = useState<string[]>([]);
 
   useEffect(() => {
+    sessionApi.mine().then((values) => setSession(['user_name', ...Object.keys(values)]), () => {});
     documentApi.layout(meta.id).then(
       (r) => {
         setLayoutState(r.layout);
@@ -191,7 +208,20 @@ export function DocumentDesigner({ meta }: { meta: Meta }) {
     () => params.filter((p) => p.data_type !== 'detail' && p.data_type !== 'subgrid' && p.data_type !== 'signature').map((p) => ({ path: p.field_path, label: p.label_name || p.field_path, type: p.data_type, select: p.is_select })),
     [params],
   );
-  const details = useMemo(() => params.filter((p) => LINES.includes(p.data_type)).map((p) => ({ path: p.field_path, label: p.label_name || p.field_path })), [params]);
+  const details: LinesInfo[] = useMemo(
+    () => (statement ? [{ path: 'rows', label: t('Rows'), fields }] : params.filter((p) => LINES.includes(p.data_type)).map((p) => ({ path: p.field_path, label: p.label_name || p.field_path }))),
+    [params, statement, fields],
+  );
+  const values: ValueItem[] = [
+    ...(statement
+      ? [
+          { label: t('Number of rows'), text: '{rows.count}' },
+          ...fields.filter((f) => isNumber(f) && !params.some((p) => p.is_primary && p.field_path === f.path)).map((f) => ({ label: t('Total of {field}', { field: f.label }), text: `{rows.sum.${f.path}|${f.type === 'integer' ? 'integer' : 'number'}}` })),
+          { label: t('Filters'), text: '{filters}' },
+        ]
+      : []),
+    ...session.map((path) => ({ label: path, text: `{${path}}` })),
+  ];
 
   /** Changes the layout; `mark` false for the moves of one drag, whose start was already marked. */
   const change = useCallback(
@@ -302,7 +332,7 @@ export function DocumentDesigner({ meta }: { meta: Meta }) {
       setSaved(JSON.stringify(r.layout));
       setNamed({ title, number: numberField });
       clearRenderCache();
-      setNotice(t("Saved. Records print with this layout now."));
+      setNotice(statement ? t('Saved. It prints with this layout now.') : t("Saved. Records print with this layout now."));
     } catch (err) {
       setError(err instanceof ApiError ? err.message : t("The layout could not be saved."));
     } finally {
@@ -330,6 +360,7 @@ export function DocumentDesigner({ meta }: { meta: Meta }) {
               id: uid(),
               kind,
               detail: details[0]?.path ?? '',
+              heading: true,
               numbered: true,
               border: true,
               font_size: 0,
@@ -363,16 +394,18 @@ export function DocumentDesigner({ meta }: { meta: Meta }) {
       <div className="flex flex-wrap items-center gap-2 border-b border-secondary px-4 py-3">
         <div className="mr-auto min-w-0">
           <h2 className="text-lg font-semibold text-primary">{t("Document")}</h2>
-          <p className="text-sm text-tertiary">{t("Drag items onto the page. Every record prints as a PDF with this layout.")}</p>
+          <p className="text-sm text-tertiary">{statement ? t('Drag items onto the page. A group’s bands print once for each group; Print makes a PDF with this layout.') : t("Drag items onto the page. Every record prints as a PDF with this layout.")}</p>
         </div>
         <ToolButton label={t("Undo (Ctrl+Z)")} icon={FlipBackward} disabled={!past.length} onClick={undo} />
         <ToolButton label={t("Redo (Ctrl+Y)")} icon={FlipForward} disabled={!future.length} onClick={redo} />
         <ToolButton label={t("Zoom out")} icon={ZoomOut} disabled={zoom <= 1.5} onClick={() => setZoom((z) => Math.max(1.5, z - 0.5))} />
         <span className="w-10 text-center text-xs text-tertiary tabular-nums">{Math.round((zoom / 3.78) * 100)}%</span>
         <ToolButton label={t("Zoom in")} icon={ZoomIn} disabled={zoom >= 6} onClick={() => setZoom((z) => Math.min(6, z + 0.5))} />
-        <Button size="sm" color="secondary" iconLeading={FilePlus01} onPress={() => setImporting(true)}>
-          {t("Import PDF")}
-        </Button>
+        {!statement && (
+          <Button size="sm" color="secondary" iconLeading={FilePlus01} onPress={() => setImporting(true)}>
+            {t("Import PDF")}
+          </Button>
+        )}
         <Button size="sm" color="secondary" iconLeading={Eye} isLoading={previewing} showTextWhileLoading onPress={showPreview}>
           {t("Preview PDF")}
         </Button>
@@ -384,7 +417,7 @@ export function DocumentDesigner({ meta }: { meta: Meta }) {
         <div className="space-y-2 px-4 pt-3">
           {error && <Alert>{error}</Alert>}
           {notice && <p className="text-sm text-success-primary">{notice}</p>}
-          {!saved && !notice && <p className="text-sm text-tertiary">{t("This is a starting layout made from the report's fields. Until it is saved, records print with it as it is.")}</p>}
+          {!saved && !notice && <p className="text-sm text-tertiary">{statement ? t('This is a starting layout. Until it is saved, Print prints the statement as the screen shows it.') : t("This is a starting layout made from the report's fields. Until it is saved, records print with it as it is.")}</p>}
         </div>
       )}
 
@@ -429,38 +462,61 @@ export function DocumentDesigner({ meta }: { meta: Meta }) {
               ))}
             </ul>
           </div>
+          {values.length > 0 && (
+            <div>
+              <h3 className="mb-1.5 text-xs font-semibold text-tertiary">{statement ? t('Totals and session values') : t('Session values')}</h3>
+              <ul className="max-h-40 space-y-0.5 overflow-y-auto">
+                {values.map((v) => (
+                  <li key={v.text}>
+                    <button
+                      type="button"
+                      draggable
+                      title={`${v.text} · ${t("Drag onto the page")}`}
+                      onDragStart={(e) => e.dataTransfer.setData(DRAG_TYPE, JSON.stringify({ type: 'text', text: v.text }))}
+                      onClick={() => addElement('text', { text: v.text })}
+                      className="w-full cursor-grab truncate rounded-md px-2 py-1 text-left text-xs text-secondary hover:bg-primary_hover"
+                    >
+                      {v.label}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
           <div>
             <h3 className="mb-1.5 text-xs font-semibold text-tertiary">{t("Page")}</h3>
             <ul className="space-y-0.5 text-xs">
-              <OutlineItem icon={LayoutTop} label={t('Header · {height} mm', { height: layout.header.height })} active={selection?.band === 'header' && !selection.element} onClick={() => setSelection({ band: 'header' })} />
+              <OutlineItem icon={LayoutTop} label={statement ? t('Page header · {height} mm', { height: layout.header.height }) : t('Header · {height} mm', { height: layout.header.height })} active={selection?.band === 'header' && !selection.element} onClick={() => setSelection({ band: 'header' })} />
               {layout.sections.map((x, i) => (
                 <OutlineItem
                   key={x.id}
                   icon={x.kind === 'table' ? Table : x.kind === 'text' ? Type01 : Square}
-                  label={x.kind === 'table' ? t('Lines: {name}', { name: details.find((d) => d.path === x.detail)?.label ?? x.detail }) : x.kind === 'text' ? t('Text: {text}', { text: x.text.slice(0, 20) }) : t('Band {n} · {height} mm', { n: i + 1, height: x.height })}
+                  label={x.kind === 'table' ? (statement ? t('Rows') : t('Lines: {name}', { name: details.find((d) => d.path === x.detail)?.label ?? x.detail })) : x.kind === 'text' ? t('Text: {text}', { text: x.text.slice(0, 20) }) : x.role ? `${roleLabel(x, fields)} · ${x.height} mm` : t('Band {n} · {height} mm', { n: i + 1, height: x.height })}
                   active={selection?.band === x.id && !selection.element}
                   onClick={() => setSelection({ band: x.id })}
                 />
               ))}
-              <OutlineItem icon={LayoutBottom} label={t('Footer · {height} mm', { height: layout.footer.height })} active={selection?.band === 'footer' && !selection.element} onClick={() => setSelection({ band: 'footer' })} />
+              <OutlineItem icon={LayoutBottom} label={statement ? t('Page footer · {height} mm', { height: layout.footer.height }) : t('Footer · {height} mm', { height: layout.footer.height })} active={selection?.band === 'footer' && !selection.element} onClick={() => setSelection({ band: 'footer' })} />
             </ul>
-            <div className="mt-2 flex flex-wrap gap-1">
-              <SmallButton onClick={() => addSection('free')}>{t("+ Band")}</SmallButton>
-              <SmallButton onClick={() => addSection('table')} disabled={!details.length}>
-                {t("+ Lines table")}
-              </SmallButton>
-              <SmallButton onClick={() => addSection('text')}>{t("+ Text")}</SmallButton>
-            </div>
+            {!statement && (
+              <div className="mt-2 flex flex-wrap gap-1">
+                <SmallButton onClick={() => addSection('free')}>{t("+ Band")}</SmallButton>
+                <SmallButton onClick={() => addSection('table')} disabled={!details.length}>
+                  {t("+ Lines table")}
+                </SmallButton>
+                <SmallButton onClick={() => addSection('text')}>{t("+ Text")}</SmallButton>
+              </div>
+            )}
           </div>
         </aside>
 
         {/* The page. */}
         <div className="overflow-auto bg-secondary p-4 sm:p-6" onPointerDown={(e) => e.target === e.currentTarget && setSelection(null)}>
           <div className="mx-auto bg-white text-(--color-doc-ink) tabular-nums shadow-lg ring-1 ring-black/5" style={paper} onPointerDown={(e) => e.target === e.currentTarget && setSelection(null)}>
-            <FreeBand ctx={context} bandKey="header" band={layout.header} label={t("Header · every page")} chrome />
+            <FreeBand ctx={context} bandKey="header" band={layout.header} label={statement ? t('Page header') : t("Header · every page")} chrome beside={statement} />
             {layout.sections.map((x) =>
               x.kind === 'free' ? (
-                <FreeBand key={x.id} ctx={context} bandKey={x.id} band={x} />
+                <FreeBand key={x.id} ctx={context} bandKey={x.id} band={x} label={roleLabel(x, fields) ?? undefined} chrome={!!x.role} beside />
               ) : x.kind === 'table' ? (
                 <TablePreview key={x.id} section={x} ctx={context} />
               ) : (
@@ -468,7 +524,7 @@ export function DocumentDesigner({ meta }: { meta: Meta }) {
               ),
             )}
             {!layout.sections.length && <div className="py-10 text-center text-sm text-gray-400"><EmptyArt kind="ruler" size="sm" className="mb-2" />{t("Add a band, a lines table or text from the left.")}</div>}
-            <FreeBand ctx={context} bandKey="footer" band={layout.footer} label={t("Footer · every page")} chrome />
+            <FreeBand ctx={context} bandKey="footer" band={layout.footer} label={statement ? t('Page footer') : t("Footer · every page")} chrome beside={statement} />
           </div>
         </div>
 
@@ -480,6 +536,7 @@ export function DocumentDesigner({ meta }: { meta: Meta }) {
               el={selected}
               fields={fields}
               details={details}
+              values={values}
               set={setElement}
               onDelete={removeElement}
               onDuplicate={duplicate}
@@ -490,7 +547,8 @@ export function DocumentDesigner({ meta }: { meta: Meta }) {
               section={selectedSection}
               fields={fields}
               details={details}
-              lineFields={lineFields}
+              values={values}
+              lineFields={statement ? { rows: fields } : lineFields}
               change={(patch) => change((l) => ({ ...l, sections: l.sections.map((x) => (x.id === selectedSection.id ? ({ ...x, ...patch } as Section) : x)) }))}
               onMove={(d) =>
                 change((l) => {
@@ -524,9 +582,9 @@ export function DocumentDesigner({ meta }: { meta: Meta }) {
               />
             </Group>
           ) : (
-            <PageInspector page={page} fields={fields} title={title} numberField={numberField} setTitle={setTitle} setNumberField={setNumberField} change={(patch) => change((l) => ({ ...l, page: { ...l.page, ...patch } }))} />
+            <PageInspector page={page} numbered={!statement} fields={fields} title={title} numberField={numberField} setTitle={setTitle} setNumberField={setNumberField} change={(patch) => change((l) => ({ ...l, page: { ...l.page, ...patch } }))} />
           )}
-          {def && (
+          {def && !statement && (
             <Group title={t("Preview with")}>
               <RecordPicker def={def} value={recordId} onChange={setRecordId} label={t("Record (empty: sample values)")} />
             </Group>
@@ -549,7 +607,7 @@ export function DocumentDesigner({ meta }: { meta: Meta }) {
         />
       )}
       {preview && (
-        <Modal title={t("Preview")} description={recordId ? t("This record, as it prints.") : t("Sample values: each field shows its name.")} onClose={() => setPreview(null)} size="xl">
+        <Modal title={t("Preview")} description={statement ? t('Its first 200 rows, unfiltered, as they print.') : recordId ? t("This record, as it prints.") : t("Sample values: each field shows its name.")} onClose={() => setPreview(null)} size="xl">
           <iframe title={t("PDF preview")} src={preview} className="h-[75vh] w-full rounded-lg ring-1 ring-secondary" />
         </Modal>
       )}
@@ -557,9 +615,21 @@ export function DocumentDesigner({ meta }: { meta: Meta }) {
   );
 }
 
+/** Lines to total or count in text; with their fields known, each number of them. */
+interface LinesInfo {
+  path: string;
+  label: string;
+  fields?: FieldInfo[];
+}
+/** Text that puts a value in a band: a total, or a session value. */
+interface ValueItem {
+  label: string;
+  text: string;
+}
+const isNumber = (f: FieldInfo) => (f.type === 'integer' || f.type === 'decimal') && !f.select;
 const formatFor = (type: string): ValueFormat => (type === 'date' ? 'date' : type === 'datetime' ? 'datetime' : type === 'decimal' ? 'number' : 'text');
 const columnOf = (f: FieldInfo): TableColumn => {
-  const numeric = (f.type === 'integer' || f.type === 'decimal') && !f.select;
+  const numeric = isNumber(f);
   return { id: uid(), field: f.path, label: f.label, width: numeric ? 1 : 3, align: numeric ? 'right' : 'left', format: formatFor(f.type), total: f.path === 'amount' };
 };
 
@@ -598,7 +668,7 @@ function track(e: ReactPointerEvent, s: number, onMove: (dx: number, dy: number,
   window.addEventListener('pointerup', up);
 }
 
-function FreeBand({ ctx, bandKey, band, label, chrome }: { ctx: Ctx; bandKey: BandKey; band: Band; label?: string; chrome?: boolean }) {
+function FreeBand({ ctx, bandKey, band, label, chrome, beside }: { ctx: Ctx; bandKey: BandKey; band: Band; label?: string; chrome?: boolean; /** The label in the page's margin: a statement's bands follow each other closely. */ beside?: boolean }) {
   const { s, change, selection, setSelection } = ctx;
   const ref = useRef<HTMLDivElement>(null);
   const [over, setOver] = useState(false);
@@ -624,7 +694,14 @@ function FreeBand({ ctx, bandKey, band, label, chrome }: { ctx: Ctx; bandKey: Ba
 
   return (
     <div className="group/band relative" onDragOver={(e) => e.dataTransfer.types.includes(DRAG_TYPE) && (e.preventDefault(), setOver(true))} onDragLeave={() => setOver(false)} onDrop={drop}>
-      {label && <span className="pointer-events-none absolute -top-0.5 right-0 z-10 -translate-y-full text-[10px] text-gray-400">{label}</span>}
+      {label &&
+        (beside ? (
+          <span className={cx('pointer-events-none absolute top-0 right-full pr-1 text-right text-[8px] leading-tight text-gray-400', hidden ? 'truncate' : 'line-clamp-2')} style={{ width: ctx.page.margin.left * s }}>
+            {label}
+          </span>
+        ) : (
+          <span className="pointer-events-none absolute -top-0.5 right-0 z-10 -translate-y-full text-[10px] text-gray-400">{label}</span>
+        ))}
       <div
         ref={ref}
         onPointerDown={(e) => e.target === e.currentTarget && setSelection({ band: bandKey })}
@@ -758,7 +835,7 @@ function TablePreview({ section, ctx }: { section: Extract<Section, { kind: 'tab
       style={{ outline: active ? '1.5px solid var(--color-doc-mark)' : '1px dashed transparent', fontSize: section.font_size ? section.font_size * PT * s : undefined }}
     >
       <table className="w-full border-collapse">
-        <thead>
+        <thead hidden={!section.heading}>
           <tr style={{ background: section.header_bg || undefined }}>
             {section.numbered && (
               <th className={cx(cell, 'text-center')} style={{ ...pad, width: 7 * s }}>
@@ -838,6 +915,7 @@ function ElementInspector({
   el,
   fields,
   details,
+  values,
   set,
   onDelete,
   onDuplicate,
@@ -845,7 +923,8 @@ function ElementInspector({
   metaId: number;
   el: DocElement;
   fields: FieldInfo[];
-  details: { path: string; label: string }[];
+  details: LinesInfo[];
+  values: ValueItem[];
   set: (patch: Partial<DocElement>) => void;
   onDelete: () => void;
   onDuplicate: () => void;
@@ -875,7 +954,7 @@ function ElementInspector({
       {el.type === 'text' && (
         <Group title={t("Text")}>
           <TextArea value={el.text} onChange={(text) => set({ text })} rows={3} />
-          <InsertField fields={fields} details={details} onInsert={(p) => set({ text: `${el.text}${p}` })} />
+          <InsertField fields={fields} details={details} values={values} onInsert={(p) => set({ text: `${el.text}${p}` })} />
         </Group>
       )}
       {el.type === 'field' && (
@@ -940,6 +1019,7 @@ function SectionInspector({
   section,
   fields,
   details,
+  values,
   lineFields,
   change,
   onMove,
@@ -948,13 +1028,17 @@ function SectionInspector({
   metaId: number;
   section: Section;
   fields: FieldInfo[];
-  details: { path: string; label: string }[];
+  details: LinesInfo[];
+  values: ValueItem[];
   lineFields: Record<string, FieldInfo[]>;
   change: (patch: Partial<Section>) => void;
   onMove: (d: -1 | 1) => void;
   onDelete: () => void;
 }) {
-  const actions = (
+  // A statement's bands and rows have their fixed places.
+  const rows = section.kind === 'table' && section.detail === 'rows' && !!details[0]?.fields;
+  const role = roleLabel(section, fields);
+  const actions = !rows && !role && (
     <>
       <ToolButton label={t("Move up")} icon={ArrowUp} onClick={() => onMove(-1)} />
       <ToolButton label={t("Move down")} icon={ArrowDown} onClick={() => onMove(1)} />
@@ -963,9 +1047,15 @@ function SectionInspector({
   );
   if (section.kind === 'free') {
     return (
-      <Group title={t("Band")} actions={actions}>
-        <p className="text-xs text-tertiary">{t("Its items stay where they are put. A band is never split over two pages.")}</p>
-        <NumberInput label={t("Height (mm)")} value={section.height} min={1} max={600} onChange={(height) => change({ height })} />
+      <Group title={role ?? t("Band")} actions={actions}>
+        <p className="text-xs text-tertiary">
+          {!section.role
+            ? t("Its items stay where they are put. A band is never split over two pages.")
+            : section.role.startsWith('group')
+              ? t('Prints once for each group, with its values and totals. Height 0 leaves it out.')
+              : t('Prints once for the whole report. Height 0 leaves it out.')}
+        </p>
+        <NumberInput label={t("Height (mm)")} value={section.height} min={role ? 0 : 1} max={600} onChange={(height) => change({ height })} />
         <BackgroundEditor metaId={metaId} value={section.background ?? null} onChange={(background) => change({ background })} />
       </Group>
     );
@@ -975,7 +1065,7 @@ function SectionInspector({
       <Group title={t("Text")} actions={actions}>
         <p className="text-xs text-tertiary">{t("Flows over as many pages as it needs. An empty line starts a new paragraph.")}</p>
         <TextArea value={section.text} onChange={(text) => change({ text })} rows={10} />
-        <InsertField fields={fields} details={details} onInsert={(p) => change({ text: `${section.text}${p}` })} />
+        <InsertField fields={fields} details={details} values={values} onInsert={(p) => change({ text: `${section.text}${p}` })} />
         <div className="grid grid-cols-2 gap-2">
           <Select label={t("Align")} value={section.align} onChange={(align) => change({ align: align as Align })} options={['left', 'center', 'right', 'justify'].map((v) => ({ value: v, label: v[0].toUpperCase() + v.slice(1) }))} />
           <NumberInput label={t("Size (pt, 0 = page)")} value={section.font_size} min={0} max={24} onChange={(font_size) => change({ font_size })} />
@@ -994,14 +1084,16 @@ function SectionInspector({
     change({ columns: next });
   };
   return (
-    <Group title={t("Lines table")} actions={actions}>
-      <p className="text-xs text-tertiary">{t("One row per line. It runs on to the next page and repeats its heading there.")}</p>
-      <Select
-        label={t("Lines of")}
-        value={section.detail}
-        onChange={(detail) => change({ detail, columns: (lineFields[detail] ?? []).slice(0, 5).map(columnOf) })}
-        options={details.map((d) => ({ value: d.path, label: d.label }))}
-      />
+    <Group title={rows ? t('Rows') : t("Lines table")} actions={actions}>
+      <p className="text-xs text-tertiary">{rows ? t('The records of the innermost group. The table runs on to the next page and repeats its heading there.') : t("One row per line. It runs on to the next page and repeats its heading there.")}</p>
+      {!rows && (
+        <Select
+          label={t("Lines of")}
+          value={section.detail}
+          onChange={(detail) => change({ detail, columns: (lineFields[detail] ?? []).slice(0, 5).map(columnOf) })}
+          options={details.map((d) => ({ value: d.path, label: d.label }))}
+        />
+      )}
       <div className="space-y-2">
         {section.columns.map((c, i) => (
           <div key={c.id} className="space-y-1.5 rounded-lg p-2 ring-1 ring-secondary">
@@ -1037,6 +1129,9 @@ function SectionInspector({
         <ColorInput label={t("Heading fill")} value={section.header_bg} onChange={(header_bg) => change({ header_bg })} clearable />
       </div>
       <label className="flex items-center gap-1.5 text-xs text-secondary">
+        <input type="checkbox" checked={section.heading} onChange={(e) => change({ heading: e.target.checked })} /> {t('Column headings')}
+      </label>
+      <label className="flex items-center gap-1.5 text-xs text-secondary">
         <input type="checkbox" checked={section.numbered} onChange={(e) => change({ numbered: e.target.checked })} /> {t("Number the lines (№)")}
       </label>
       <label className="flex items-center gap-1.5 text-xs text-secondary">
@@ -1048,6 +1143,7 @@ function SectionInspector({
 
 function PageInspector({
   page,
+  numbered,
   fields,
   title,
   numberField,
@@ -1056,6 +1152,8 @@ function PageInspector({
   change,
 }: {
   page: PageSettings;
+  /** Each record's PDF is named by a number of it; a statement has one PDF. */
+  numbered: boolean;
   fields: FieldInfo[];
   title: string;
   numberField: string;
@@ -1068,7 +1166,7 @@ function PageInspector({
     <>
       <Group title={t("Document")}>
         <TextInput label={t("Name")} value={title} onChange={setTitle} hint={t("The PDF's file name starts with it.")} />
-        <Select label={t("Number in the file name")} value={numberField} onChange={setNumberField} options={[{ value: '', label: t("The record id") }, ...fields.map((f) => ({ value: f.path, label: f.label }))]} />
+        {numbered && <Select label={t("Number in the file name")} value={numberField} onChange={setNumberField} options={[{ value: '', label: t("The record id") }, ...fields.map((f) => ({ value: f.path, label: f.label }))]} />}
       </Group>
       <Group title={t("Paper")}>
         <div className="grid grid-cols-2 gap-2">
@@ -1107,13 +1205,14 @@ function PageInspector({
   );
 }
 
-/** Adds a {placeholder} to text: a field, a line total or count, or today's date. */
-function InsertField({ fields, details, onInsert }: { fields: FieldInfo[]; details: { path: string; label: string }[]; onInsert: (p: string) => void }) {
+/** Adds a {placeholder} to text: a field, a line total or count, a session value, or today's date. */
+function InsertField({ fields, details, values, onInsert }: { fields: FieldInfo[]; details: LinesInfo[]; values: ValueItem[]; onInsert: (p: string) => void }) {
   const options = [
     { value: '', label: t("Insert a value…") },
     ...fields.map((f) => ({ value: `{${f.path}${f.type === 'date' ? '|date' : f.type === 'decimal' ? '|number' : ''}}`, label: f.label })),
     ...fields.filter((f) => f.type === 'decimal' || f.type === 'integer').map((f) => ({ value: `{${f.path}|words}`, label: t('{field} in words', { field: f.label }) })),
-    ...details.flatMap((d) => [
+    ...values.map((v) => ({ value: v.text, label: v.label })),
+    ...details.filter((d) => !d.fields).flatMap((d) => [
       { value: `{${d.path}.count}`, label: t('{lines}: number of lines', { lines: d.label }) },
       { value: `{${d.path}.sum.amount|money}`, label: t('{lines}: total amount', { lines: d.label }) },
     ]),

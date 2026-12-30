@@ -364,6 +364,8 @@ function sectionsFor(
     );
   }
 
+  if (code === 'statement') add('layout', 'Print layout', <ReportDesigner meta={meta} />);
+
   if (code === 'workflow') {
     add('main', 'Statuses', <WorkflowDesigner meta={meta} options={options} />);
     add('status-permissions', 'Status permissions', <StatusPermissionsPanel meta={meta} />);
