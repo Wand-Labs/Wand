@@ -6,8 +6,8 @@ import pattern from '../assets/sign-in-pattern.svg';
 export function AuthLayout({ title, subtitle, children }: { title: string; subtitle: string; children: ReactNode }) {
   return (
     <div className="relative flex min-h-screen flex-col bg-primary px-4 py-6 sm:px-12 sm:py-8">
-      {['left-0 object-left-bottom [clip-path:polygon(0_0,100%_100%,0_100%)]', 'right-0 object-right-bottom [clip-path:polygon(100%_0,100%_100%,0_100%)]'].map((corner) => (
-        <div key={corner} className={`pointer-events-none absolute bottom-0 hidden h-[70%] w-[42%] bg-brand-50 lg:block dark:bg-brand-950/40 ${corner}`}>
+      {['left-0 object-left-bottom [mask-image:linear-gradient(to_bottom_left,transparent_50%,black_60%)]', 'right-0 object-right-bottom [mask-image:linear-gradient(to_bottom_right,transparent_50%,black_60%)]'].map((corner) => (
+        <div key={corner} className={`pointer-events-none absolute bottom-0 hidden h-[70%] w-[42%] lg:block ${corner}`}>
           <img src={pattern} alt="" className="size-full object-cover [object-position:inherit] dark:opacity-60" />
         </div>
       ))}
