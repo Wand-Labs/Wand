@@ -3,6 +3,7 @@ import { SearchLg } from '@untitledui/icons';
 import { Link } from 'react-router-dom';
 import { cx } from '@/utils/cx';
 import { Logo, LogoMark } from './AppShell';
+import { BrandPattern } from './BrandPattern';
 import { commandKeyHint } from './CommandPalette';
 import { useOpenCommandPalette } from './commandPaletteContext';
 import { Messenger } from './messenger/Messenger';
@@ -14,8 +15,9 @@ import { t } from '@/i18n';
 export function HomeLayout({ children }: { children: ReactNode }) {
   return (
     <div className="min-h-screen">
+      <BrandPattern soft fixed />
       <HomeHeader />
-      <main className="mx-auto max-w-7xl min-w-0 px-4 py-5 sm:px-6 lg:py-6">
+      <main className="relative mx-auto max-w-7xl min-w-0 px-4 py-5 sm:px-6 lg:py-6">
         <div className="page-enter">{children}</div>
       </main>
       <Messenger />
