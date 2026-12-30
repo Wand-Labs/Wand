@@ -31,6 +31,7 @@ import { metaApi, type Meta, type MetaOption, type MetaType } from '../../lib/me
 import { pageApi, type PageItem, type Widget } from '../../lib/pageApi';
 import { studioApi } from '../../lib/studioApi';
 import type { MetaParam } from '../../lib/metaApi';
+import { TestAppButton } from '../metas/TestApp';
 import { PageCanvas, fromItems, type PageDraft } from '../metas/PageDesigner';
 import { ComboField } from '../../components/ComboField';
 import { Alert } from '../../components/ui';
@@ -860,6 +861,7 @@ export default function StudioPage() {
           ))}
         </div>
         <div className="ml-auto flex items-center gap-2 pl-2">
+          {!!doc?.app.id && <TestAppButton appId={doc.app.id} />}
           {runUrl && (
             <Button size="sm" color="secondary" iconLeading={PlayCircle} onPress={() => window.open(runUrl, '_blank')}>
               {t('Run')}

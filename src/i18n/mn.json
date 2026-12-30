@@ -3848,5 +3848,20 @@
   "Multiselect": "Олон сонголт",
   "Picks several records in one field and saves each as a line. Refers to a form or model that describes a line and has a lookup field.": "Нэг талбарт олон бичлэг сонгож, тус бүрийг мөр болгон хадгална. Мөрийг тодорхойлсон, сонголттой талбартай маягт эсвэл моделийг заана.",
   "The new record was saved, but it is not one of this field's choices.": "Шинэ бичлэг хадгалагдсан ч энэ талбарын сонголтод тохирохгүй байна.",
-  "Actions for {name}": "{name}: үйлдлүүд"
+  "Actions for {name}": "{name}: үйлдлүүд",
+  "Check": "Шалгах",
+  "No access": "Эрхгүй",
+  "Test app": "Апп шалгах",
+  "It could not be tested.": "Шалгаж чадсангүй.",
+  "The app could not be tested.": "Аппыг шалгаж чадсангүй.",
+  "Opens everything the app uses and saves, changes and deletes sample records. All of it is undone.": "Аппын ашигладаг бүхнийг нээж, жишээ бичлэг хадгалж, засаж, устгана. Бүгд буцаагдана.",
+  "Test as": "Хэний эрхээр шалгах",
+  "Me": "Би",
+  "Test again": "Дахин шалгах",
+  "Start test": "Шалгаж эхлэх",
+  "Testing…": "Шалгаж байна…",
+  "Testing {name} ({n} of {total})…": "{name} шалгаж байна ({total}-с {n})…",
+  "{total} tested, {n} with something to look at.": "{total} шалгасан, {n} нь анхаарах зүйлтэй.",
+  "Everything works.": "Бүгд ажиллаж байна.",
+  "Not tested: form scripts, files and outside services. \"Check\" may be right as it is, such as a form refusing sample values.": "Шалгаагүй: формын скрипт, файл, гадны үйлчилгээ. \"Шалгах\" гэдэг нь зөв байж ч болно, жишээ нь форм жишээ утгыг хүлээж аваагүй."
 }
