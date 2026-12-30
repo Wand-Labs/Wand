@@ -10,7 +10,7 @@ import { LogoMark } from './AppShell';
 const drawn = new Map<string, string>();
 
 /** DiceBear shapes drawn in the browser, the same for the same seed every time. */
-function generatedCover(seed: string): string {
+function generatedArt(seed: string): string {
   let uri = drawn.get(seed);
   if (!uri) {
     uri = createAvatar(shapes, { seed }).toDataUri();
@@ -20,15 +20,15 @@ function generatedCover(seed: string): string {
 }
 
 /**
- * An app's icon or cover: its own upload (image_path / cover_path). Without one, a cover with a
- * seed (the app tiles pass the app's id) gets DiceBear shapes; otherwise the Wand mark (white on
+ * An app's icon or cover: its own upload (image_path / cover_path). Without one, a picture
+ * with a seed (the app tiles and chips pass the app's id) gets DiceBear shapes; otherwise the Wand mark (white on
  * the brand colour as an icon, brand-coloured on a soft brand background as a cover). A picture
  * that fails to load falls back the same way.
  */
 export function AppImage({ app, variant, seed, className }: { app: Partial<Pick<Meta, 'image_path' | 'cover_path'>>; variant: AppImageKind; seed?: string; className?: string }) {
   const own = appImageUrl(app, variant);
   const [broken, setBroken] = useState<string | null>(null);
-  const url = own && broken !== own ? own : variant === 'cover' && seed ? generatedCover(seed) : null;
+  const url = own && broken !== own ? own : seed ? generatedArt(seed) : null;
   if (url) {
     return (
       <span className={cx('block overflow-hidden', className)} aria-hidden="true">
