@@ -6,9 +6,14 @@ import pattern from '../assets/sign-in-pattern.svg';
 export function AuthLayout({ title, subtitle, children }: { title: string; subtitle: string; children: ReactNode }) {
   return (
     <div className="relative flex min-h-screen flex-col bg-primary px-4 py-6 sm:px-12 sm:py-8">
-      {['left-0 object-left-bottom [mask-image:linear-gradient(to_bottom_left,transparent_50%,black_60%)]', 'right-0 object-right-bottom [mask-image:linear-gradient(to_bottom_right,transparent_50%,black_60%)]'].map((corner) => (
-        <div key={corner} className={`pointer-events-none absolute bottom-0 hidden h-[70%] w-[42%] lg:block ${corner}`}>
-          <img src={pattern} alt="" className="size-full object-cover [object-position:inherit] dark:opacity-60" />
+      {[
+        { at: 'left-0 object-left-bottom', to: '[--to:to_bottom_left]' },
+        { at: 'right-0 object-right-bottom', to: '[--to:to_bottom_right]' },
+      ].map(({ at, to }) => (
+        <div key={at} className={`pointer-events-none absolute bottom-0 hidden h-[90%] w-1/2 lg:block dark:opacity-60 ${at} ${to}`}>
+          {/* Blurred along the slanted edge, sharp further in. */}
+          <img src={pattern} alt="" className="absolute size-full object-cover [object-position:inherit] blur-[5px] [mask-image:linear-gradient(var(--to),transparent_50%,black_62%,black_68%,transparent_80%)]" />
+          <img src={pattern} alt="" className="absolute size-full object-cover [object-position:inherit] [mask-image:linear-gradient(var(--to),transparent_64%,black_80%)]" />
         </div>
       ))}
       <Logo />
