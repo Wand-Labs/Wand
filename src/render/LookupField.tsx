@@ -29,7 +29,7 @@ import { SkeletonTable } from '@/components/Skeletons';
  * lookup meta's records on the server; the table button opens them as a grid to browse.
  * onChange also gets the picked record, for json_config.fill. With onPickMany the browse
  * dialog has a basket: several records are picked at once (detail lines make a line of each).
- * canAdd: the lookup meta's Add button is under the field, for those allowed to use it; the
+ * canAdd: the lookup meta's Add button ends the open list, for those allowed to use it; the
  * record it saves is picked.
  */
 export function LookupField({
@@ -131,9 +131,15 @@ export function LookupField({
   };
   const pick = (row: DataRow) => onChange(know(row), row);
 
+  const adding = useLookupActions(canAdd && !isDisabled ? refId : null, criteria, ({ action }, now) => {
+    if (action.action === 'add' && now) (onPickMany ? onPickMany([now]) : pick(now));
+  });
+  const add = adding.add;
+
   return (
     <>
       <ComboField
+        action={add?.form_meta_id ? { label: add.label, icon: iconOf(add), onSelect: () => adding.run(add) } : undefined}
         label={label}
         aria-label={ariaLabel}
         items={items}
@@ -162,7 +168,7 @@ export function LookupField({
           </AriaButton>
         }
       />
-      {canAdd && !isDisabled && <AddToLookup refId={refId} scope={criteria} onAdded={(row) => (onPickMany ? onPickMany([row]) : pick(row))} />}
+      {adding.element}
       {browsing && (
         <LookupDialog
           refId={refId}
@@ -196,12 +202,12 @@ export function LookupField({
   );
 }
 
-/** A lookup meta's buttons, for the field and its dialog. Its records are read again by key after a change: a form's row need not have the lookup's fields. */
-function useLookupActions(refId: number, scope: Record<string, string> | undefined, onChanged: (done: RecordChange, now: DataRow | undefined, key: string) => void) {
+/** A lookup meta's buttons (null: none), for the field and its dialog. Its records are read again by key after a change: a form's row need not have the lookup's fields. */
+function useLookupActions(refId: number | null, scope: Record<string, string> | undefined, onChanged: (done: RecordChange, now: DataRow | undefined, key: string) => void) {
   const { def } = useMetaDef(refId);
   const key = def ? primaryKey(def.params) : 'id';
   const actions = useRecordActions({
-    meta: def?.meta ?? ({ id: refId, json_config: null } as Meta),
+    meta: def?.meta ?? ({ id: refId as number, json_config: null } as Meta),
     params: def?.params ?? [],
     nameOf: (row) => rowLabel(row, undefined),
     // A new record starts with what the lookup is filtered by, so it is among its choices.
@@ -210,7 +216,7 @@ function useLookupActions(refId: number, scope: Record<string, string> | undefin
     onError: (message) => toast(message, 'error'),
     onChanged: async (done) => {
       const id = done.row?.[key] ?? done.row?.id;
-      const now = id == null || done.action.action === 'delete' ? undefined : (await dataApi.list(refId, { scope: { ...scope, [key]: String(id) }, per_page: 1 }).catch(() => null))?.data[0];
+      const now = id == null || done.action.action === 'delete' ? undefined : (await dataApi.list(refId!, { scope: { ...scope, [key]: String(id) }, per_page: 1 }).catch(() => null))?.data[0];
       if (done.action.action === 'add' && !now) toast(t('The new record was saved, but it is not one of this field\'s choices.'), 'error');
       onChanged(done, now, key);
     },
@@ -218,20 +224,6 @@ function useLookupActions(refId: number, scope: Record<string, string> | undefin
   // Their forms sit inside this one's: without this, saving one would save this one too.
   const element: ReactNode = <div className="contents" onSubmit={(e) => e.stopPropagation()}>{actions.element}</div>;
   return { ...actions, element };
-}
-
-/** The lookup meta's Add button, under its field. */
-function AddToLookup({ refId, scope, onAdded }: { refId: number; scope?: Record<string, string>; onAdded: (row: DataRow) => void }) {
-  const { add, run, element } = useLookupActions(refId, scope, (done, now) => done.action.action === 'add' && now && onAdded(now));
-  if (!add) return null;
-  return (
-    <div className="mt-1.5">
-      <Button size="sm" color="link-color" iconLeading={iconOf(add)} isDisabled={!add.form_meta_id} onPress={() => run(add)}>
-        {add.label}
-      </Button>
-      {element}
-    </div>
-  );
 }
 
 /**

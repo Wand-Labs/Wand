@@ -355,10 +355,11 @@ export const isMultiselect = (p: { data_type?: string | null; render_type?: stri
 export const isNestedSubgrid = (p: MetaParam) => p.json_config?.display === 'nested';
 
 /** A grid's toolbar buttons, in order (cached like definitions). */
-export function useActions(gridId: number) {
+export function useActions(gridId: number | null) {
   const [actions, setActions] = useState<MetaAction[] | null>(null);
 
   useEffect(() => {
+    if (gridId === null) return;
     let live = true;
     let p = actionLists.get(gridId);
     if (!p) {
