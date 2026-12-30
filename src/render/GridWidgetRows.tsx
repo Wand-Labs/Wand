@@ -167,11 +167,11 @@ export function GridWidgetRows({
 }
 
 /** The view this person picked for a grid (or a line form's lines): 'table' or a widget view's id. */
-export function readGridView(metaId: number): string {
+export function readGridView(metaId: number, fallback = 'table'): string {
   try {
-    return localStorage.getItem(`grid_view_${metaId}`) || 'table';
+    return localStorage.getItem(`grid_view_${metaId}`) || fallback;
   } catch {
-    return 'table';
+    return fallback;
   }
 }
 export function saveGridView(metaId: number, view: string) {

@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Grid01, SearchLg, ShoppingCart01, XClose } from '@untitledui/icons';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { DotsVertical, Grid01, SearchLg, ShoppingCart01, XClose } from '@untitledui/icons';
 import { Button as AriaButton } from 'react-aria-components';
 import { useFilter } from 'react-aria';
 import { dataApi, type DataRow, type Page } from '../lib/dataApi';
-import type { MetaParam } from '../lib/metaApi';
+import type { Meta, MetaParam } from '../lib/metaApi';
+import { toast } from '../lib/notices';
 import { ComboField } from '../components/ComboField';
 import { Modal } from '../components/Modal';
 import { Alert } from '../components/ui';
@@ -14,9 +15,12 @@ import { Input } from '@/components/base/input/input';
 import { useDebounced } from '@/hooks/use-debounced';
 import { cx } from '@/utils/cx';
 import { ColumnValue } from './Cell';
-import { lookupFields, lookupOption, rowLabel, title, useLookup, useMetaDef, visibleParams, type LookupOption } from './definitions';
+import { lookupFields, lookupOption, primaryKey, rowLabel, title, useLookup, useMetaDef, visibleParams, type LookupOption } from './definitions';
 import { t } from '@/i18n';
 import { useLookupCriteria } from './lookupCriteria';
+import { actionLook } from './actionClass';
+import { iconOf } from './GridView';
+import { useRecordActions, type RecordChange } from './recordActions';
 import { EmptyArt } from '../components/EmptyArt';
 
 import { SkeletonTable } from '@/components/Skeletons';
@@ -25,6 +29,8 @@ import { SkeletonTable } from '@/components/Skeletons';
  * lookup meta's records on the server; the table button opens them as a grid to browse.
  * onChange also gets the picked record, for json_config.fill. With onPickMany the browse
  * dialog has a basket: several records are picked at once (detail lines make a line of each).
+ * canAdd: the lookup meta's Add button ends the open list, for those allowed to use it; the
+ * record it saves is picked.
  */
 export function LookupField({
   param,
@@ -37,8 +43,10 @@ export function LookupField({
   isRequired,
   isInvalid,
   hint,
+  labelTooltip,
   onPickMany,
   isDisabled,
+  canAdd,
 }: {
   param: MetaParam;
   value: string;
@@ -50,16 +58,20 @@ export function LookupField({
   isRequired?: boolean;
   isInvalid?: boolean;
   hint?: string;
+  labelTooltip?: string;
   onPickMany?: (rows: DataRow[]) => void;
   /** Shows its value without letting it change: no typing, list or browsing. */
   isDisabled?: boolean;
+  canAdd?: boolean;
 }) {
   const refId = param.ref_meta_id!;
   const fields = lookupFields(param);
   const option = (row: DataRow) => lookupOption(row, param);
-  // Set by the form's script (setLookupCriteria): only records with these values are offered.
-  const criteria = useLookupCriteria(param.field_path);
-  const first = useLookup(param, criteria);
+  // Set by its criteria or the form's script (setLookupCriteria): only records with these values are offered.
+  const criteria = useLookupCriteria(param);
+  // Bumped when the dialog's buttons changed records, so the field shows them as they are now.
+  const [round, setRound] = useState(0);
+  const first = useLookup(param, criteria, round);
   const [text, setText] = useState('');
   const search = useDebounced(text);
   const [found, setFound] = useState<LookupOption[] | null>(null);
@@ -110,15 +122,24 @@ export function LookupField({
     return matching.filter((o) => !seen.has(o.value) && seen.add(o.value)).map((o) => ({ id: o.value, label: o.label }));
   }, [listed, typed, found, search, text, contains]);
 
-  const pick = (row: DataRow) => {
+  /** The record's name as it is now, listed whatever was typed: a value missing from the list empties the field. */
+  const know = (row: DataRow) => {
     const o = option(row);
+    setText('');
     setKnown((k) => [o, ...k.filter((x) => x.value !== o.value)]);
-    onChange(o.value, row);
+    return o.value;
   };
+  const pick = (row: DataRow) => onChange(know(row), row);
+
+  const adding = useLookupActions(canAdd && !isDisabled ? refId : null, criteria, ({ action }, now) => {
+    if (action.action === 'add' && now) (onPickMany ? onPickMany([now]) : pick(now));
+  });
+  const add = adding.add;
 
   return (
     <>
       <ComboField
+        action={add?.form_meta_id ? { label: add.label, icon: iconOf(add), onSelect: () => adding.run(add) } : undefined}
         label={label}
         aria-label={ariaLabel}
         items={items}
@@ -131,6 +152,7 @@ export function LookupField({
         isRequired={isRequired}
         isInvalid={isInvalid}
         hint={hint}
+        labelTooltip={labelTooltip}
         isDisabled={isDisabled}
         addon={
           <AriaButton
@@ -146,6 +168,7 @@ export function LookupField({
           </AriaButton>
         }
       />
+      {adding.element}
       {browsing && (
         <LookupDialog
           refId={refId}
@@ -164,6 +187,14 @@ export function LookupField({
               setBrowsing(false);
             })
           }
+          onChanged={(now, gone) => {
+            setRound((n) => n + 1);
+            if (now) know(now);
+            if (!gone) return;
+            const lost = option(gone).value;
+            setKnown((k) => k.filter((x) => x.value !== lost));
+            if (value && value === lost) onChange('');
+          }}
           onClose={() => setBrowsing(false)}
         />
       )}
@@ -171,11 +202,37 @@ export function LookupField({
   );
 }
 
+/** A lookup meta's buttons (null: none), for the field and its dialog. Its records are read again by key after a change: a form's row need not have the lookup's fields. */
+function useLookupActions(refId: number | null, scope: Record<string, string> | undefined, onChanged: (done: RecordChange, now: DataRow | undefined, key: string) => void) {
+  const { def } = useMetaDef(refId);
+  const key = def ? primaryKey(def.params) : 'id';
+  const actions = useRecordActions({
+    meta: def?.meta ?? ({ id: refId as number, json_config: null } as Meta),
+    params: def?.params ?? [],
+    nameOf: (row) => rowLabel(row, undefined),
+    // A new record starts with what the lookup is filtered by, so it is among its choices.
+    addDefaults: () => scope,
+    inLookup: true,
+    onError: (message) => toast(message, 'error'),
+    onChanged: async (done) => {
+      const id = done.row?.[key] ?? done.row?.id;
+      const now = id == null || done.action.action === 'delete' ? undefined : (await dataApi.list(refId!, { scope: { ...scope, [key]: String(id) }, per_page: 1 }).catch(() => null))?.data[0];
+      if (done.action.action === 'add' && !now) toast(t('The new record was saved, but it is not one of this field\'s choices.'), 'error');
+      onChanged(done, now, key);
+    },
+  });
+  // Their forms sit inside this one's: without this, saving one would save this one too.
+  const element: ReactNode = <div className="contents" onSubmit={(e) => e.stopPropagation()}>{actions.element}</div>;
+  return { ...actions, element };
+}
+
 /**
  * The lookup meta's records as a searchable, paged table; a row click picks it. With
  * onPickMany a row click puts it in the basket (or takes it out) instead: the basket keeps its
  * records across pages and searches, can be looked over on its own, and "Add" hands them all
  * over in the order they were picked.
+ * The lookup meta's buttons this person may use are here too: Add and the like by the search,
+ * a record's own behind its ⋮. A record added here is picked.
  */
 export function LookupDialog({
   refId,
@@ -184,6 +241,7 @@ export function LookupDialog({
   scope,
   onPick,
   onPickMany,
+  onChanged,
   onClose,
 }: {
   refId: number;
@@ -193,6 +251,8 @@ export function LookupDialog({
   scope?: Record<string, string>;
   onPick: (row: DataRow) => void;
   onPickMany?: (rows: DataRow[]) => void;
+  /** A button changed records; now: the one it was for, as it is after; gone: the one it deleted. */
+  onChanged?: (now?: DataRow, gone?: DataRow) => void;
   onClose: () => void;
 }) {
   const [basket, setBasket] = useState<Map<string, DataRow>>(() => new Map());
@@ -215,6 +275,20 @@ export function LookupDialog({
   const [reload, setReload] = useState(0);
   const [result, setResult] = useState<Page<DataRow> | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  const actions = useLookupActions(refId, scope, (done, now, key) => {
+    const { action } = done.action;
+    setReload((n) => n + 1);
+    onChanged?.(now, action === 'delete' ? done.row : undefined);
+    if (action === 'add') {
+      if (now && onPickMany) setBasket((b) => new Map(b).set(keyOf(now), now));
+      else if (now && !done.more) onPick(now);
+    } else if (done.row) {
+      // The basket holds the record as it is now, or not at all.
+      const id = String(done.row[key] ?? done.row.id);
+      setBasket((b) => new Map([...b].flatMap(([k, row]) => (String(row[key]) !== id ? [[k, row]] : now ? [[keyOf(now), now]] : []))));
+    }
+  });
 
   useEffect(() => setPage(1), [search, perPage]);
 
@@ -251,6 +325,11 @@ export function LookupDialog({
               autoFocus
             />
           </div>
+          {actions.toolbar.map((a) => (
+            <Button key={a.id} size="md" {...actionLook(a)} iconLeading={iconOf(a)} isDisabled={!a.form_meta_id} onPress={() => actions.run(a)}>
+              {a.label}
+            </Button>
+          ))}
           {onPickMany && (
             <Button size="md" color={showBasket ? 'primary' : 'secondary'} iconLeading={ShoppingCart01} aria-pressed={showBasket} onPress={() => setShowBasket((s) => !s)}>
               {t('Basket ({count})', { count: basket.size })}
@@ -279,6 +358,11 @@ export function LookupDialog({
                           {c.label_name || c.param_name}
                         </th>
                       ))}
+                      {actions.forRecords && (
+                        <th scope="col" className="w-px">
+                          <span className="sr-only">{t('Actions')}</span>
+                        </th>
+                      )}
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-secondary">
@@ -288,6 +372,7 @@ export function LookupDialog({
                         <tr
                           key={String(row.id)}
                           onClick={() => choose(row)}
+                          onContextMenu={(e) => actions.openMenu(e, row)}
                           className={cx('cursor-pointer transition duration-100 ease-linear', picked ? 'bg-brand-primary_alt' : 'hover:bg-primary_hover')}
                         >
                           {onPickMany && (
@@ -315,12 +400,26 @@ export function LookupDialog({
                               )}
                             </td>
                           ))}
+                          {actions.forRecords && (
+                            <td className="w-px px-2">
+                              <button
+                                type="button"
+                                aria-haspopup="menu"
+                                aria-label={t('Actions for {name}', { name: rowLabel(row, undefined) })}
+                                // Opens the menu, not picking the row.
+                                onClick={(e) => actions.openMenu(e, row)}
+                                className="flex size-8 items-center justify-center rounded-md text-fg-quaternary outline-focus-ring transition duration-100 ease-linear hover:bg-primary_hover hover:text-fg-quaternary_hover focus-visible:outline-2"
+                              >
+                                <DotsVertical className="size-4" />
+                              </button>
+                            </td>
+                          )}
                         </tr>
                       );
                     })}
                     {!rows.length && (
                       <tr>
-                        <td colSpan={(columns.length || 1) + (onPickMany ? 1 : 0)} className="px-4 py-10 text-center text-tertiary">
+                        <td colSpan={(columns.length || 1) + (onPickMany ? 1 : 0) + (actions.forRecords ? 1 : 0)} className="px-4 py-10 text-center text-tertiary">
                           <EmptyArt kind="search" size="sm" className="mb-2" />
                           {showBasket ? t('The basket is empty. Tick records to add them.') : search ? t('Nothing matches “{search}”.', { search }) : t('There are no records yet.')}
                         </td>
@@ -365,6 +464,7 @@ export function LookupDialog({
           </div>
         )}
       </div>
+      {actions.element}
     </Modal>
   );
 }

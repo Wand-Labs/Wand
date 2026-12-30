@@ -69,6 +69,7 @@ import {
   paletteFor,
   reachable,
   removeNode,
+  takeOff,
   screenKey,
   screenSnapshot,
   siblingsOf,
@@ -110,6 +111,9 @@ const height = (n: StudioNode): number => (n.children.length ? 1 + Math.max(...n
 const isTyping = (el: EventTarget | null) => el instanceof HTMLElement && (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName));
 const screenMeta = (m: Meta): ScreenMeta => ({ name: m.name, code: m.code, label_name: m.label_name, table_name: m.table_name, description: m.description, is_active: m.is_active });
 const typeName = (type: StudioMode) => (type === 'app' ? t('App') : t(SCREEN_TYPES.find((s) => s.code === type)!.label));
+
+/** Every param in the tree, those inside others included. */
+const paramsIn = (nodes: StudioNode[]): ParamValues[] => nodes.flatMap((n) => [...(n.kind === 'param' ? [n.values] : []), ...paramsIn(n.children)]);
 
 /**
  * The builder studio: an app is opened and built in one place. Its menu is the first canvas;
@@ -315,7 +319,7 @@ export default function StudioPage() {
           const page = await pageApi.get(metaId);
           addLoaded({ key, id: metaId, type, meta: screenMeta(m), nodes: [], page: fromItems(page.items, metaId) });
         } else {
-          const [params, actions] = await Promise.all([metaApi.params(metaId), isGridLike(type) ? metaApi.actions(metaId) : Promise.resolve([])]);
+          const [params, actions] = await Promise.all([metaApi.params(metaId, false, false, true), isGridLike(type) ? metaApi.actions(metaId) : Promise.resolve([])]);
           addLoaded({ key, id: metaId, type, meta: screenMeta(m), nodes: [...fromParams(params), ...fromActions(actions)] });
         }
       } catch (err) {
@@ -383,7 +387,7 @@ export default function StudioPage() {
 
   function removeSelected() {
     if (!doc || !selected) return;
-    setNodes(removeNode(nodes, selected));
+    setNodes(takeOff(nodes, selected));
     setSelected(null);
   }
 
@@ -1054,6 +1058,7 @@ export default function StudioPage() {
                   node={current}
                   targets={targets}
                   self={screen ? targetValue(screen.id, screen.id ? undefined : screen.key) : String(doc.app.id)}
+                  siblings={paramsIn(nodes)}
                   onChange={(patch: ParamValues) => setNodes(updateNode(nodes, current.key, (n) => (n.kind === 'param' ? { ...n, values: { ...n.values, ...patch } } : n)), `${current.key}-${Object.keys(patch).join()}`)}
                   onRef={(value) => setTarget(current.key, value)}
                   onCreate={screen ? () => createLinked(current.key) : undefined}

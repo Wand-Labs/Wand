@@ -3,13 +3,11 @@ import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { isRunPathOf } from '../lib/appLink';
 import type { MetaParam } from '../lib/metaApi';
 import { Alert } from '../components/ui';
-import { Tab, TabList, TabPanel, Tabs } from '@/components/application/tabs/tabs';
 import { CalendarView } from './CalendarView';
 import { MapView } from './MapView';
 import { ChartCard, DashboardView } from './DashboardView';
 import { FormView } from './FormView';
 import { GanttView } from './GanttView';
-import { GridView } from './GridView';
 import { ImportView } from './ImportView';
 import { PageView, WidgetMetaView } from './PageView';
 import { ReportView } from './ReportView';
@@ -18,13 +16,13 @@ import { QueryView } from './QueryView';
 import { StageQueryView } from './StageQueryView';
 import { StatementView } from './StatementView';
 import { WorkspaceView } from './WorkspaceView';
-import { presetOf, useMetaDef, type MetaDef, type Preset } from './definitions';
+import { isModelWorkspace, presetOf, useMetaDef, type MetaDef, type Preset } from './definitions';
 import { ThemeView } from './ThemeView';
 import { MenuStylePreview, menuSettingsOf } from '../pages/metas/MenuStyleDesigner';
 import { appImageUrl } from '../lib/appImageApi';
 import { useAuth } from '../auth/AuthContext';
-import { useBreakpoint } from '@/hooks/use-breakpoint';
-import { tabStyleOf } from './tabStyle';
+import { ModelScreen, ModelView } from './ModelView';
+import { TabSet } from './TabSet';
 import { t } from '@/i18n';
 
 // Tabs can hold tabs; stop before a meta that (by mistake) contains itself loops forever.
@@ -51,8 +49,11 @@ export function MetaView({ metaId, depth = 0, preset: given, fill }: { metaId: n
   if (depth > MAX_DEPTH) return <Alert>{t('These screens are nested too deeply to show.')}</Alert>;
 
   switch (def.meta.type?.code) {
+    case 'model':
+      if (linked && isModelWorkspace(def)) return <WorkspaceView def={def} recordId={linked} single />;
+      return <ModelScreen def={def} scope={preset?.fixed} initialFilters={preset?.filters} fill={fill} depth={depth} />;
     case 'datagrid':
-      return <GridView def={def} scope={preset?.fixed} initialFilters={preset?.filters} fill={fill} />;
+      return <ModelView def={def} scope={preset?.fixed} initialFilters={preset?.filters} fill={fill} />;
     case 'form':
       return <FormView metaId={def.meta.id} recordId={linked} defaults={preset?.defaults} fixed={preset?.fixed} />;
     case 'calendar':
@@ -125,37 +126,17 @@ function TabsView({ def, depth, fill }: { def: MetaDef; depth: number; fill?: bo
   const { user, can } = useAuth();
   const tabs = def.params.filter((p): p is MetaParam & { ref_meta_id: number } => p.is_show && !!p.ref_meta_id && can(p.ref_meta_id, 'view'));
 
-  // json_config.tab_style: underline (default), pill, or sidebar (underline on phones, where a side list leaves no room).
-  const style = tabStyleOf(def.meta.json_config?.tab_style);
-  const wide = useBreakpoint('md');
-  const sidebar = style === 'sidebar' && wide;
-
   if (!tabs.length) return <Alert>{t('This tab set has no tabs that open a screen yet.')}</Alert>;
 
-  const list = tabs.map((item) => <Tab key={item.id} id={String(item.id)} label={item.label_name || item.param_name} />);
-  const panels = tabs.map((item) => (
-    <TabPanel key={item.id} id={String(item.id)}>
-      <MetaView metaId={item.ref_meta_id} depth={depth + 1} preset={presetOf(item, user)} fill={fill} />
-    </TabPanel>
-  ));
-
-  if (sidebar) {
-    return (
-      <Tabs orientation="vertical" className="flex-row items-start gap-6">
-        <TabList type="button-gray" orientation="vertical" size="sm" aria-label={def.meta.name} className="sticky top-4 w-48 shrink-0">
-          {list}
-        </TabList>
-        <div className="min-w-0 flex-1">{panels}</div>
-      </Tabs>
-    );
-  }
-
   return (
-    <Tabs>
-      <TabList type={style === 'pill' ? 'pill' : 'underline'} size="sm" aria-label={def.meta.name} className="mb-6">
-        {list}
-      </TabList>
-      {panels}
-    </Tabs>
+    <TabSet
+      label={def.meta.name}
+      tabStyle={def.meta.json_config?.tab_style}
+      items={tabs.map((item) => ({
+        id: String(item.id),
+        label: item.label_name || item.param_name,
+        content: <MetaView metaId={item.ref_meta_id} depth={depth + 1} preset={presetOf(item, user)} fill={fill} />,
+      }))}
+    />
   );
 }

@@ -59,14 +59,14 @@ export function StructurePanel({
     try {
       const [p, list] = await Promise.all([structureApi.plan(meta.id), metaApi.params(meta.id)]);
       setPlan(p);
-      setParams(list.filter((x) => x.parent_id === null).sort((a, b) => a.order_number - b.order_number));
+      setParams(list.filter((x) => x.parent_id === null && !(meta.type?.code === 'model' && ['subgrid', 'connector'].includes(x.data_type))).sort((a, b) => a.order_number - b.order_number));
       setError(null);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : t('The table could not be checked.'));
     } finally {
       setChecking(false);
     }
-  }, [meta.id]);
+  }, [meta.id, meta.type?.code]);
 
   useEffect(() => {
     check();
@@ -98,7 +98,8 @@ export function StructurePanel({
 
   const byColumn = new Map(plan.changes.map((c) => [c.column, c]));
   const pending = plan.changes.filter((c) => c.kind !== 'keep');
-  const kept = plan.changes.filter((c) => c.kind === 'keep');
+  // Columns without a param: ones it was removed from, and the status column of a model's workflow.
+  const kept = plan.changes.filter((c) => !params.some((p) => p.field_path.toLowerCase() === c.column));
 
   // In a narrow side panel the explanation is a tip beside the title.
   const narrow = narrowPanel;
@@ -139,7 +140,7 @@ export function StructurePanel({
               </TooltipTrigger>
             </Tooltip>
           )}
-          {plan.creating ? (
+          {plan.creating && meta.type?.code !== 'model' ? (
             <TableNameInput key={plan.table} value={plan.table ?? ''} onSave={saveTable} />
           ) : (
             <code className="rounded bg-secondary px-1.5 py-0.5 font-mono text-secondary">{plan.table || t('not set')}</code>
@@ -238,11 +239,12 @@ export function StructurePanel({
                   </div>
                 );
               })}
-            {which !== 'pending' &&
-              kept.map((c) => (
+            {kept
+              .filter((c) => which === 'all' || (which === 'pending') === (c.kind !== 'keep'))
+              .map((c) => (
                 <div key={`kept-${c.column}`} className="flex items-center gap-2 rounded-lg px-3 py-2 text-xs text-quaternary ring-1 ring-secondary">
                   <span className="font-mono">{c.column}</span>
-                  <Badge type="pill-color" color="gray" size="sm">{t(KIND.keep.label)}</Badge>
+                  <Badge type="pill-color" color={KIND[c.kind].color} size="sm">{t(KIND[c.kind].label)}</Badge>
                   <span className="truncate">{c.detail}</span>
                 </div>
               ))}
@@ -262,7 +264,7 @@ export function StructurePanel({
             </thead>
             <tbody className="divide-y divide-secondary">
               <tr className="text-quaternary">
-                <td className="px-3 py-2 font-mono" colSpan={5}>id, created_at, updated_at</td>
+                <td className="px-3 py-2 font-mono" colSpan={5}>id, created_at, updated_at{meta.type?.code === 'model' && ', created_by, updated_by, status_id, company_id, src_meta_id, src_record_id'}</td>
                 <td className="px-3 py-2 text-xs">{t('Every table has these')}</td>
               </tr>
               {params.length === 0 && (
@@ -309,7 +311,7 @@ export function StructurePanel({
                   <td className="px-3 py-2 font-mono" colSpan={5}>{c.column}</td>
                   <td className="px-3 py-2">
                     <span className="flex flex-col gap-0.5">
-                      <Badge type="pill-color" color="gray" size="sm">{t(KIND.keep.label)}</Badge>
+                      <Badge type="pill-color" color={KIND[c.kind].color} size="sm">{t(KIND[c.kind].label)}</Badge>
                       <span className="text-xs">{c.detail}</span>
                     </span>
                   </td>
@@ -380,7 +382,7 @@ function ApplyDialog({ meta, plan, onClose, onDone }: { meta: Meta; plan: Struct
     setBusy(true);
     setError(null);
     try {
-      onDone(await structureApi.apply(meta.id, plan.creating && makeScreens));
+      onDone(await structureApi.apply(meta.id, plan.creating && makeScreens && meta.type?.code !== 'model'));
     } catch (err) {
       setError(err instanceof ApiError ? err.message : t('The table could not be changed.'));
     } finally {
@@ -406,7 +408,7 @@ function ApplyDialog({ meta, plan, onClose, onDone }: { meta: Meta; plan: Struct
             </li>
           ))}
         </ul>
-        {plan.creating && (
+        {plan.creating && meta.type?.code !== 'model' && (
           <Checkbox
             label={t('Also make a grid and a form')}
             hint={t('A datagrid showing the rows and a form adding and editing them, with a field per column.')}

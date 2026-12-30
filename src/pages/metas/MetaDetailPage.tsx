@@ -30,7 +30,7 @@ import {
   GridColumnsPanel,
   GridStylesPanel,
   GridDrilldownPanel,
-  FormCanvaPanel, FormEBarimtPanel, FormPaymentPanel, GridFilterLayoutPanel,
+  GridFilterLayoutPanel,
   GridWidgetViewsPanel,
   MatrixDesigner,
   ReportDesigner,
@@ -49,7 +49,8 @@ import { TranslationsPanel } from './TranslationsPanel';
 import { MetaPermissionsPanel, StatusPermissionsPanel } from './PermissionsPanel';
 import { WidgetDesigner } from './WidgetDesigner';
 import { WorkflowDesigner } from './WorkflowDesigner';
-import { SheetSyncsPanel } from './SheetSyncsPanel';
+import { CompanyFilterPanel, ModelReportPanel, ModelTabsPanel, ModelViewsPanel } from './ModelPanels';
+import { ModelWorkflowPanel } from './ModelWorkflowPanel';
 import { useAuth } from '../../auth/AuthContext';
 import { t } from '@/i18n';
 
@@ -372,7 +373,7 @@ function sectionsFor(
       DESIGNER_NAMES[code] ?? 'Design',
       code === 'chart' ? (
         // Keyed on the source too, so editing the table or query reloads the columns.
-        <ChartDesigner key={`${meta.table_name}-${meta.query_string}`} meta={meta} options={options} />
+        <ChartDesigner key={`${meta.table_name}-${meta.query_string}-${meta.ref_meta_id}`} meta={meta} options={options} />
       ) : code === 'dashboard' ? (
         <DashboardDesigner meta={meta} options={options} />
       ) : code === 'notification' ? (
@@ -391,15 +392,25 @@ function sectionsFor(
     add('main', rowsLabel(code), <MetaParamsPanel key={paramsVersion} meta={meta} options={options} />);
   }
 
-  if (code === 'datagrid') {
+  // A model makes its table and is the grid, form and import over it: it has the settings of each.
+  if (isAdmin && code === 'model') add('table', 'Table', <StructurePanel key={`${meta.table_name}-${meta.ref_meta_id}-${paramsVersion}`} meta={meta} />);
+  if (isAdmin && code === 'model') add('workflow', 'Workflow', <ModelWorkflowPanel meta={meta} options={options} onSaved={onSaved} />);
+  if (code === 'datagrid' || code === 'model') {
     add('buttons', 'Buttons', <MetaActionsPanel meta={meta} options={options} />);
     add('drilldown', 'Drilldown', <GridDrilldownPanel meta={meta} options={options} />);
-    add('filters', 'Filters', <GridFilterLayoutPanel meta={meta} />);
+    add(
+      'filters',
+      'Filters',
+      <div className="space-y-6">
+        <GridFilterLayoutPanel meta={meta} />
+        {isAdmin && code === 'model' && <CompanyFilterPanel meta={meta} />}
+      </div>,
+    );
     add('layout', 'Layout', <GridColumnsPanel meta={meta} />);
     add('styles', 'Styles', <GridStylesPanel meta={meta} />);
-    add('widget_views', 'Widget views', <GridWidgetViewsPanel meta={meta} />);
+    if (code === 'datagrid') add('views', 'Views', <ModelViewsPanel meta={meta} options={options} />);
+    if (code === 'datagrid') add('widget_views', 'Widget views', <GridWidgetViewsPanel meta={meta} />);
   }
-  if (code === 'datagrid' || code === 'statement') add('google-sheets', 'Google Sheets', <SheetSyncsPanel meta={meta} />);
   if (code === 'gantt') add('timeline', 'Timeline', <GanttFieldsPanel meta={meta} />);
   // Buttons and a drilldown as a grid's: in the toolbar, and on a record's click and right-click menu.
   if (code === 'gantt' || code === 'calendar' || code === 'map') {
@@ -416,10 +427,13 @@ function sectionsFor(
     add('calendar', 'Calendar', <CalendarSettingsPanel meta={meta} />);
     add('filters', 'Filters', <GridFilterLayoutPanel meta={meta} />);
   }
-  if (code === 'form') add('form', 'Layout and buttons', <FormSettingsPanel meta={meta} options={options} />);
-  if (code === 'form') add('payments', 'Payments', <FormPaymentPanel meta={meta} />);
-  if (code === 'form') add('ebarimt', 'E-barimt', <FormEBarimtPanel meta={meta} />);
-  if (code === 'form') add('canva', 'Canva template', <FormCanvaPanel meta={meta} />);
+  if (code === 'form' || code === 'model') add('form', code === 'model' ? 'Form' : 'Layout and buttons', <FormSettingsPanel meta={meta} options={options} />);
+  if (code === 'model') {
+    add('tabs', 'Tabs', <ModelTabsPanel meta={meta} options={options} />);
+    add('views', 'Views', <ModelViewsPanel meta={meta} options={options} />);
+    add('report', 'Report', <ModelReportPanel meta={meta} />);
+  }
+  if (code === 'model') add('import', 'Excel import', <ExcelImportDesigner meta={meta} />);
   // A line form (a detail's lines) can show its lines as widgets, as a grid its rows.
   if (code === 'form') add('widget_views', 'Widget views', <GridWidgetViewsPanel meta={meta} />);
   if (code === 'tabs') add('tab-style', 'Tab style', <TabsSettingsPanel meta={meta} />);
@@ -429,12 +443,12 @@ function sectionsFor(
     add('picture', 'Pictures', <AppPicturePanel meta={meta} />);
     add('phone', 'Phone app', <MobileSettingsPanel meta={meta} />);
   }
-  if (isAdmin && code === 'form') add('process-flow', 'Process flow', <ProcessFlowPanel meta={meta} options={options} />);
+  if (isAdmin && (code === 'form' || code === 'model')) add('process-flow', 'Process flow', <ProcessFlowPanel meta={meta} options={options} />);
   if (isAdmin && code === 'structure') add('table', 'Table', <StructurePanel key={meta.table_name ?? ''} meta={meta} />);
 
   // The options, a section for each use. Data source: its table for everyone, the query and an
   // outside service for admins (a stage query edits its SQL above instead).
-  if (!['app', 'tabs', 'theme', 'menu_style', 'website', 'screen'].includes(code)) {
+  if (!['app', 'tabs', 'theme', 'menu_style', 'website', 'screen', 'model'].includes(code)) {
     add('data-source', 'Data source', optionsPart(['table', 'query', 'service'], t('Data source'), isAdmin ? t('Its table, query or outside service.') : t('The table its records are kept in.')));
   }
   if (isAdmin && code === 'form') add('scripts', 'Scripts', optionsPart(['scripts'], t('Scripts'), t('JavaScript run on load, change and save.')));

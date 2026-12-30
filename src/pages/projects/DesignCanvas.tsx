@@ -10,6 +10,7 @@ import {
 import { ApiError, saveTogether } from "../../lib/api";
 import { FORM_LAYOUT_EVENT } from "../metas/MetaSettings";
 import {
+  isLayout,
   metaApi,
   type MetaOption,
   type MetaParamInput,
@@ -32,6 +33,7 @@ import {
   nodeLabel,
   paramsOf,
   removeNode,
+  takeOff,
   updateNode,
   type PaletteItem,
   type ParamNode,
@@ -332,7 +334,7 @@ export function DesignCanvas({
 
   const load = useCallback(async () => {
     const [params, actions] = await Promise.all([
-      metaApi.params(meta.id),
+      metaApi.params(meta.id, false, false, mode === "form"),
       meta.type === "datagrid" ? metaApi.actions(meta.id) : Promise.resolve([]),
     ]);
     const next = [...fromParams(params), ...fromActions(actions)];
@@ -431,11 +433,11 @@ export function DesignCanvas({
     pickPart(item.key);
   }
 
-  /** Takes a part off the meta (a param's own params go with it) and lets go of it. */
+  /** Takes a part off the meta (a param's own params go with it, but a section's fields stay) and lets go of it. */
   function remove(key: string) {
     if (!nodes || !findNode(nodes, key)) return;
     setError(null);
-    setNodes((list) => list && removeNode(list, key));
+    setNodes((list) => list && takeOff(list, key));
     changed();
     pickPart(null);
   }
@@ -470,9 +472,18 @@ export function DesignCanvas({
     const by = h.key && h.where !== "into" ? findNode(nodes, h.key) : null;
     const join =
       group ??
-      (mode === "form" && by?.kind === "param" ? groupOfNode(by) : undefined);
+      (mode !== "form"
+        ? undefined
+        : h.where === "into"
+          ? ""
+          : by?.kind === "param"
+            ? groupOfNode(by)
+            : undefined);
     const grouped = (n: StudioNode) =>
-      mode === "form" && n.kind === "param" && join !== undefined
+      mode === "form" &&
+      n.kind === "param" &&
+      !isLayout(n.values) &&
+      join !== undefined
         ? inGroup(n, join)
         : n;
     if (moving) {
@@ -648,8 +659,9 @@ export function DesignCanvas({
                 targets={targets}
                 self={String(meta.id)}
                 onChange={(patch) => edit(picked.key, patch)}
-                siblings={paramsOf(nodes)
-                  .filter((n) => n.key !== picked.key)
+                siblings={allNodes(nodes)
+                  .filter((n): n is ParamNode => n.kind === "param")
+                  .filter((n) => n.key !== picked.key && !isLayout(n.values))
                   .map((n) => n.values)}
                 onRef={(value) =>
                   edit(picked.key, {

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { BarChart01, FilterLines, Table } from '@untitledui/icons';
 import { ApiError } from '../lib/api';
-import { chartApi, type ChartConfig, type ChartData, type ChartFilter, type ChartRow, type DashboardFilters, type DateRange } from '../lib/chartApi';
+import { chartApi, type ChartConfig, type ChartData, type ChartFilter, type ChartRecords, type ChartRow, type DashboardFilters, type DateRange } from '../lib/chartApi';
 import { Dialog, DialogTrigger, Popover } from 'react-aria-components';
 import { Button } from '@/components/base/buttons/button';
 import { GridFilters, type Filters } from './GridFilters';
@@ -174,6 +174,8 @@ export function DateRangePresets({ value, onChange }: { value: Preset; onChange:
 /**
  * One chart in a card: its title, the chart, and a switch to see the numbers as a table.
  * preview draws an unsaved config instead (the builder); actions go in the card's corner.
+ * records: a model's or datagrid's own chart (json_config.view_chart, or preview when the person
+ * changed it), of the records these leave.
  */
 export function ChartCard({
   metaId,
@@ -185,6 +187,8 @@ export function ChartCard({
   style,
   actions,
   shared,
+  records,
+  reload = 0,
 }: {
   metaId: number;
   title?: string | null;
@@ -197,6 +201,9 @@ export function ChartCard({
   actions?: ReactNode;
   /** The dashboard's filter values, applied to this chart when its data has the column. */
   shared?: DashboardFilters;
+  records?: ChartRecords;
+  /** Changes when the records did. */
+  reload?: number;
 }) {
   const { def } = useMetaDef(metaId);
   const [data, setData] = useState<ChartData | null>(null);
@@ -208,11 +215,16 @@ export function ChartCard({
   const previewKey = preview ? JSON.stringify(preview) : '';
   const filtersKey = JSON.stringify(filterValues);
   const sharedKey = shared ? JSON.stringify(shared) : '';
+  // With records, preview is a person's own chart, which works as a saved one.
+  const building = !!preview && !records;
+  const recordsKey = records ? JSON.stringify(records) : '';
+  // A model or datagrid keeps its chart's settings apart from its grid's.
+  const config = (def?.meta.type?.code === 'chart' ? def.meta.json_config : def?.meta.json_config?.view_chart) as ChartConfig | null | undefined;
 
   useEffect(() => {
     let live = true;
     setError(null);
-    const load = preview ? chartApi.preview(metaId, preview, range) : chartApi.data(metaId, range, filterValues, shared);
+    const load = records ? chartApi.ofModel(metaId, records, filterValues, preview) : preview ? chartApi.preview(metaId, preview, range) : chartApi.data(metaId, range, filterValues, shared);
     load.then(
       (d) => {
         if (!live) return;
@@ -223,15 +235,15 @@ export function ChartCard({
     return () => {
       live = false;
     };
-    // filterValues is in filtersKey, shared in sharedKey.
+    // filterValues is in filtersKey, shared in sharedKey, records in recordsKey.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [metaId, range.from, range.to, previewKey, filtersKey, sharedKey]);
+  }, [metaId, range.from, range.to, previewKey, filtersKey, sharedKey, recordsKey, reload]);
 
   const name = titleOverride || (def ? title(def.meta) : '');
 
   // A saved chart with a drilldown opens what a mark stands for (previews never drill).
   const drill = useDrilldown();
-  const target = drill && !preview ? drilldownOf(def?.meta.json_config) : null;
+  const target = drill && !building ? drilldownOf((preview ?? config) as Record<string, unknown> | null | undefined) : null;
   const onSelect =
     drill && target && data
       ? (row: ChartRow | null) => {
@@ -242,11 +254,11 @@ export function ChartCard({
       : undefined;
   const kpi = data?.type === 'kpi';
   // The kind it will be, known before its data: the skeleton is drawn like it.
-  const kind = data?.type ?? preview?.type ?? (def?.meta.json_config as ChartConfig | undefined)?.type;
+  const kind = data?.type ?? preview?.type ?? config?.type;
   const kpiLook = kind === 'kpi';
   const canTable = data && !kpi && data.type !== 'table';
   // Filters a viewer can set (empty / not empty have no value); previews show the builder's own.
-  const editable = preview ? [] : (data?.filters ?? []).filter((f) => f.op !== 'empty' && f.op !== 'not_empty');
+  const editable = building ? [] : (data?.filters ?? []).filter((f) => f.op !== 'empty' && f.op !== 'not_empty');
   const changed = Object.keys(filterValues).length > 0;
 
   return (
@@ -294,6 +306,8 @@ export function ChartCard({
           <Alert>{error}</Alert>
         ) : !data ? (
           <SkeletonChart kind={kind} title={false} className="h-full" />
+        ) : data.missing_filters?.length ? (
+          <p className="py-10 text-center text-sm text-tertiary">{t('{fields} needed before records show.', { fields: data.missing_filters.join(', ') })}</p>
         ) : asTable ? (
           <div className="blur-in h-full">
             <ChartTable data={data} onSelect={onSelect} />

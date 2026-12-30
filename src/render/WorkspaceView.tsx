@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Edit01 } from '@untitledui/icons';
+import { Edit01, GitBranch01, Printer } from '@untitledui/icons';
 import { ApiError } from '../lib/api';
 import { dataApi, type DataRow } from '../lib/dataApi';
 import type { MetaParam } from '../lib/metaApi';
@@ -13,9 +13,13 @@ import { FormView } from './FormView';
 import { GridView } from './GridView';
 import { MatrixView } from './MatrixView';
 import { MetaView } from './MetaView';
+import { ModelView } from './ModelView';
+import { PrintDialog, printsRecords } from './PrintDialog';
 import { RecordPicker, ReportView } from './ReportView';
 import { StatementView } from './StatementView';
-import { primaryKey, rowLabel, title, useMetaDef, type MetaDef } from './definitions';
+import { primaryKey, rowLabel, subgridParams, title, useGridWorkflow, useMetaDef, type MetaDef } from './definitions';
+import { RECORD_CHANGED } from './drilldown';
+import { StatusBadge, StatusDialog } from './StatusDialog';
 import { t } from '@/i18n';
 import { EmptyArt } from '../components/EmptyArt';
 
@@ -29,11 +33,18 @@ type Section = MetaParam & { ref_meta_id: number };
  * is a section (a tab) showing the meta it refers to; its json_config.scope maps that
  * meta's fields to the record's ({"tender_id": "id"}), so a grid shows only this record's
  * rows and new rows belong to it, and a matrix pairs only its rows and columns.
+ * A model is its own workspace: the record is its own, and its sections are its subgrid params. Without
+ * a scope, a section is kept to the record by the linked meta's lookup to the model.
  * single (a drilldown, a shared link) keeps it to the given record: no picker to choose another.
  */
 export function WorkspaceView({ def, recordId: given, single = false }: { def: MetaDef; recordId?: string | null; single?: boolean }) {
   const config = def.meta.json_config ?? {};
-  const { def: mainDef, error: mainError } = useMetaDef(def.meta.ref_meta_id);
+  const isModel = def.meta.type?.code === 'model';
+  const mainId = isModel ? def.meta.id : def.meta.ref_meta_id;
+  const { def: mainDef, error: mainError } = useMetaDef(mainId);
+  // A model's ref_meta_id is its workflow; a workspace's is a form, which has none.
+  const workflow = useGridWorkflow(def.meta);
+  const [moving, setMoving] = useState(false);
   // Named by json_config.title_field, else the form's field that names its records.
   const titleField = typeof config.title_field === 'string' && config.title_field ? config.title_field : mainDef?.params.find((p) => p.is_label)?.field_path;
   const { can } = useAuth();
@@ -41,6 +52,7 @@ export function WorkspaceView({ def, recordId: given, single = false }: { def: M
   const [record, setRecord] = useState<DataRow | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
+  const [printing, setPrinting] = useState(false);
   const [reload, setReload] = useState(0);
 
   useEffect(() => setPicked(given ?? null), [given]);
@@ -58,14 +70,18 @@ export function WorkspaceView({ def, recordId: given, single = false }: { def: M
     };
   }, [mainDef, picked, reload]);
 
-  const sections = def.params.filter((p): p is Section => p.is_show && !!p.ref_meta_id);
+  const sections = isModel ? subgridParams(def.params).filter((p) => can(p.ref_meta_id, 'view')) : def.params.filter((p): p is Section => p.is_show && !!p.ref_meta_id);
+  const changed = () => {
+    setReload((n) => n + 1);
+    if (mainId) window.dispatchEvent(new CustomEvent(RECORD_CHANGED, { detail: mainId }));
+  };
   const header = useMemo(() => {
     const wanted = Array.isArray(config.header) ? (config.header as string[]) : null;
-    const params = (mainDef?.params ?? []).filter((p) => p.is_show && !p.is_primary && p.data_type !== 'detail' && p.field_path !== titleField);
+    const params = (mainDef?.params ?? []).filter((p) => p.is_show && !p.is_primary && p.data_type !== 'detail' && p.data_type !== 'subgrid' && p.field_path !== titleField);
     return wanted ? wanted.map((f) => params.find((p) => p.field_path === f)).filter((p): p is MetaParam => !!p) : params.slice(0, 6);
   }, [mainDef, config.header, titleField]);
 
-  if (!def.meta.ref_meta_id) return <Alert>{t('This workspace needs a form for its record (Refers to).')}</Alert>;
+  if (!mainId) return <Alert>{t('This workspace needs a form for its record (Refers to).')}</Alert>;
   if (mainError) return <Alert>{mainError}</Alert>;
   if (!mainDef) return <SkeletonWorkspace />;
 
@@ -95,11 +111,26 @@ export function WorkspaceView({ def, recordId: given, single = false }: { def: M
                 <p className="text-xs font-medium text-quaternary">{noun}</p>
                 <h2 className="mt-1 text-xl font-semibold text-primary">{titleField ? String(current[titleField] ?? '') : rowLabel(current)}</h2>
               </div>
-              {canEdit && (
-                <Button size="sm" color="secondary" iconLeading={Edit01} onPress={() => setEditing(true)} className="shrink-0">
-                  {t('Edit')}
-                </Button>
-              )}
+              <div className="flex shrink-0 items-center gap-2">
+                {workflow && (
+                  <>
+                    <StatusBadge status={workflow.statuses.find((s) => s.id === Number(current.status_id))} />
+                    <Button size="sm" color="secondary" iconLeading={GitBranch01} onPress={() => setMoving(true)}>
+                      {t('Change status')}
+                    </Button>
+                  </>
+                )}
+                {printsRecords(def.meta) && (
+                  <Button size="sm" color="secondary" iconLeading={Printer} onPress={() => setPrinting(true)}>
+                    {t('Print')}
+                  </Button>
+                )}
+                {canEdit && (
+                  <Button size="sm" color="secondary" iconLeading={Edit01} onPress={() => setEditing(true)}>
+                    {t('Edit')}
+                  </Button>
+                )}
+              </div>
             </div>
             {header.length > 0 && (
               <dl className="mt-4 grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3 lg:grid-cols-6">
@@ -126,7 +157,7 @@ export function WorkspaceView({ def, recordId: given, single = false }: { def: M
               </TabList>
               {sections.map((s) => (
                 <TabPanel key={s.id} id={String(s.id)}>
-                  <WorkspaceSection section={s} record={current} recordKey={primaryKey(mainDef.params)} />
+                  <WorkspaceSection section={s} record={current} recordKey={primaryKey(mainDef.params)} model={isModel ? def.meta.id : undefined} />
                 </TabPanel>
               ))}
             </Tabs>
@@ -143,19 +174,40 @@ export function WorkspaceView({ def, recordId: given, single = false }: { def: M
             onCancel={() => setEditing(false)}
             onSaved={() => {
               setEditing(false);
-              setReload((n) => n + 1);
+              changed();
             }}
           />
         </Modal>
+      )}
+
+      {printing && current && picked && <PrintDialog metaId={def.meta.id} recordId={picked} name={titleField ? String(current[titleField] ?? '') : rowLabel(current)} onClose={() => setPrinting(false)} />}
+
+      {moving && current && picked && workflow && (
+        <StatusDialog
+          workflowId={workflow.id}
+          statuses={workflow.statuses}
+          recordId={picked}
+          recordName={titleField ? String(current[titleField] ?? '') : rowLabel(current)}
+          sourceId={def.meta.id}
+          onClose={() => setMoving(false)}
+          onMoved={() => {
+            setMoving(false);
+            changed();
+          }}
+        />
       )}
     </div>
   );
 }
 
-/** One section: its meta, kept to the record by json_config.scope. */
-function WorkspaceSection({ section, record, recordKey }: { section: Section; record: DataRow; recordKey: string }) {
+/** Types that list records: in a model's workspace, only those of the record. */
+const LISTS = ['datagrid', 'model', 'statement', 'calendar', 'gantt', 'map'];
+
+/** One section: its meta, kept to the record by json_config.scope, else (model: its id) by the meta's lookup to the model. */
+function WorkspaceSection({ section, record, recordKey, model }: { section: Section; record: DataRow; recordKey: string; model?: number }) {
   const { def, error } = useMetaDef(section.ref_meta_id);
-  const map = (section.json_config?.scope ?? {}) as Record<string, string>;
+  const lookup = model ? def?.params.find((p) => p.is_select && p.ref_meta_id === model) : undefined;
+  const map = (section.json_config?.scope ?? (lookup ? { [lookup.field_path]: lookup.value_field || recordKey } : {})) as Record<string, string>;
   const scope = useMemo(
     () => Object.fromEntries(Object.entries(map).map(([field, from]) => [field, record[from] == null ? '' : String(record[from])])),
     [record, JSON.stringify(map)],
@@ -163,6 +215,9 @@ function WorkspaceSection({ section, record, recordKey }: { section: Section; re
 
   if (error) return <Alert>{error}</Alert>;
   if (!def) return <SkeletonTable rows={3} />;
+  if (model && !Object.keys(map).length && LISTS.includes(def.meta.type?.code ?? '')) {
+    return <Alert>{t('"{name}" is not connected to this record yet. Give it a lookup field that refers to this model.', { name: title(def.meta) })}</Alert>;
+  }
 
   return <SectionBody def={def} scope={scope} record={record} recordKey={recordKey} label={section.label_name || section.param_name} />;
 }
@@ -171,6 +226,8 @@ function SectionBody({ def, scope, record, recordKey, label }: { def: MetaDef; s
   switch (def.meta.type?.code) {
     case 'datagrid':
       return <GridView def={def} scope={scope} label={label} />;
+    case 'model':
+      return <ModelView def={def} scope={scope} label={label} />;
     case 'matrix':
       return <MatrixView def={def} scope={scope} />;
     case 'statement':
@@ -180,6 +237,6 @@ function SectionBody({ def, scope, record, recordKey, label }: { def: MetaDef; s
     case 'form':
       return <FormView metaId={def.meta.id} recordId={String(record[recordKey])} embedded />;
     default:
-      return <MetaView metaId={def.meta.id} />;
+      return <MetaView metaId={def.meta.id} preset={{ fixed: scope }} />;
   }
 }

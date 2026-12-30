@@ -2,6 +2,7 @@ import type { DataRow } from '../lib/dataApi';
 import type { MetaParam } from '../lib/metaApi';
 import { fillTokens } from '../lib/sessionApi';
 import { isFileParam } from '../lib/contentApi';
+import { connectedOf, isConnector } from './ConnectorField';
 import { filesOf } from './FileField';
 
 /** A form's or a line's values as its inputs hold them. */
@@ -28,6 +29,7 @@ export function startValues(fields: MetaParam[], record: DataRow | null, default
     if (f.data_type === 'boolean') values[f.field_path] = isTrue(raw);
     // A file field keeps its files as JSON; a new record starts without any.
     else if (isFileParam(f) || f.data_type === 'document') values[f.field_path] = record && filesOf(raw).length ? JSON.stringify(raw) : '';
+    else if (isConnector(f)) values[f.field_path] = connectedOf(raw).length ? JSON.stringify(connectedOf(raw)) : '';
     else if (raw === null || raw === undefined) values[f.field_path] = '';
     else values[f.field_path] = inputValue(f, raw);
   }
@@ -44,7 +46,8 @@ export function toPayload(fields: MetaParam[], values: Values): DataRow {
     if (isFileParam(f)) {
       const files = filesOf(v).map((x) => ({ id: x.id, description: x.description ?? null }));
       out[f.field_path] = f.data_type === 'multifile' ? files : (files[0] ?? null);
-    } else if (typeof v === 'boolean') out[f.field_path] = v;
+    } else if (isConnector(f)) out[f.field_path] = connectedOf(v).map((r) => r.id);
+    else if (typeof v === 'boolean') out[f.field_path] = v;
     else if (v === '' || v === undefined) out[f.field_path] = null;
     else if (f.data_type === 'integer') out[f.field_path] = parseInt(v, 10);
     else if (f.data_type === 'decimal') out[f.field_path] = Number(v);

@@ -2,7 +2,7 @@ import { shortcutKey } from '@/lib/shortcutKey';
 import { useContext, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { ApiError } from '../../lib/api';
 import { CodeEditor } from '@/components/CodeEditor';
-import { metaApi, type AddedColumns, type Meta, type MetaOption, type MetaParam, type MetaParamInput } from '../../lib/metaApi';
+import { isLayout, LAYOUTS, metaApi, type AddedColumns, type Meta, type MetaOption, type MetaParam, type MetaParamInput } from '../../lib/metaApi';
 import { CornerDownRight, Edit01, Grid01, Link01, List, Plus, Trash01 } from '@untitledui/icons';
 import { Alert, IconAction } from '../../components/ui';
 import { ComboField } from '../../components/ComboField';
@@ -19,8 +19,11 @@ import { Tooltip } from '@/components/base/tooltip/tooltip';
 import { ConfirmDialog, Modal } from '../../components/Modal';
 import { typeLook } from '../../components/TypePreview';
 import { AutonumberEditor } from './AutonumberEditor';
+import { isMultiselect } from '../../render/definitions';
+import { FieldRulesEditor, LineFillEditor } from './FieldRulesEditor';
 import { MetaLookupDialog, MetaLookupField, metaChoices } from './MetaLookupField';
 import { SectionNav } from './SectionNav';
+import { LAYOUT_NAMES, layoutKind } from '../studio/tree';
 import { typeUses, type ParamSetting } from './paramFields';
 import { parse as parseFormula } from '../../render/formula';
 import { t } from '@/i18n';
@@ -55,6 +58,7 @@ function saveRowsView(view: RowsView) {
 const RENDER_TYPES: [string, string][] = [
   ['textarea', 'Text area: several lines'],
   ['email', 'Email: checked as an email address'],
+  ['secret', 'Secret: kept encrypted and never shown again'],
   ['money', 'Money: amount with 2 decimals'],
   ['select', 'Select: a list of options'],
   ['lookup', 'Lookup: picked from another meta'],
@@ -69,7 +73,7 @@ export function renderTypeChoices(current: string) {
   return current && !RENDER_TYPES.some(([id]) => id === current) ? [...items, { id: current, label: current }] : items;
 }
 
-const DATA_TYPES = ['string', 'text', 'integer', 'decimal', 'boolean', 'date', 'datetime', 'time', 'map', 'json', 'detail', 'subgrid', 'signature', 'singlefile', 'multifile', 'document', 'gl', 'button'];
+const DATA_TYPES = ['string', 'text', 'integer', 'decimal', 'boolean', 'date', 'datetime', 'time', 'map', 'json', 'detail', 'subgrid', 'signature', 'singlefile', 'multifile', 'connector', 'document', 'gl', 'button'];
 
 /** What "Refers to" means depends on the type of the meta that owns the row. */
 function refHint(ownerType?: string | null): string {
@@ -77,6 +81,7 @@ function refHint(ownerType?: string | null): string {
     case 'app':
       return t("The screen this menu item opens.");
     case 'datagrid':
+    case 'model':
       return t("A lookup meta that supplies this column’s values. Optional.");
     case 'form':
       return t("A lookup or related meta for this field. Optional.");
@@ -98,18 +103,23 @@ function refHint(ownerType?: string | null): string {
 function configHint(dataType: string, ownerType?: string | null): string {
   if (ownerType === 'excel_import') return '{ "options": ["pcs", "box"] }  or { "column": "C" } to read a column by letter  or { "header": "Heading in the file" }  or, for dates, { "format": "d/m/Y" }';
   if (ownerType === 'tabs' || ownerType === 'app') return '{ "filters": { "status": "draft" } } — filters start at it   { "fixed": { "requested_by": "{user_name}" } } — always, and new records get it   { "defaults": { "needed_by": "{today}" } } — a form starts with it.   Also {user_id}, {user_email}.';
+  if (ownerType === 'model' && dataType === 'subgrid') return '{ "scope": { "author_id": "id" } }   // field of the linked meta <- field of this record. Not needed when it has a lookup to this model';
   if (dataType === 'subgrid') return '{ "params": { "supplier_id": "id" } }   // subgrid parameter <- field of the picked row.   Add "display": "nested" to open it inside each row instead of under the grid';
-  if (dataType === 'detail') return '{ "foreign_key": "order_id", "amount": ["quantity", "unit_price"], "total_field": "total" }   or one-to-one, one record shown as a section: { "foreign_key": "supplier_id", "one": true }   Add "criteria": "roleId == 1 || appMetaId == 2 || supplierTypeId == 3" to use it only when that holds';
+  if (dataType === 'detail') return '{ "foreign_key": "order_id" (not needed when both are models), "amount": ["quantity", "unit_price"], "total_field": "total" }   or one-to-one, one record shown as a section: { "foreign_key": "supplier_id", "one": true }   Add "criteria": "roleId == 1 || appMetaId == 2 || supplierTypeId == 3" to use it only when that holds';
   if (dataType === 'singlefile' || dataType === 'multifile')
     return t("Files dropped on the form, kept in contents and put on the record when it saves; no table column needed. Optional: { \"accept\": [\"pdf\", \"jpg\"], \"max_size\": 10240 (KB), \"max_files\": 5, \"public\": false, \"type_id\": 1 }.");
   if (dataType === 'document')
     return t("Set Ref meta to a report meta: the form opens its page to fill in, where only the fields this form lets you change can be changed. Each save keeps the PDF on the record. No table column needed. Optional: { \"keep_pdf\": false } to not keep it, \"public\", \"type_id\".");
+  if (dataType === 'connector') return t("Nothing needed: set Refers to to the meta whose records this field connects. The connections are kept in meta_record_map; no table column needed.");
   if (dataType === 'gl')
     return t("The record's journal entry. Set Ref meta to a get meta: it gets the form's values as :params (e.g. :id, :debit_amount) and returns one row per journal line with account_id, debit_amount, credit_amount, customer_id, sub_number, description. The lines show under the form, can be changed, and save with the record as its gl_book entry. One per form; no table column needed.");
   if (dataType === 'button') return t("A button on the form, labelled by this row's label; no table column needed. Pressing it runs click(['{field}'], () => { … }) in the form's On change script (dblclick(…) for a double-click).");
   if (dataType === 'signature') return t("Nothing needed: a report prints a line to sign, named by this row’s label.");
   return '{ "options": ["draft", "sent"] }  or, in a statement or a grid footer, { "aggregate": "sum" } (count, sum, avg, min, max)  or, to open another meta from this column, { "drilldown": { "meta_id": 12, "params": { "id": "id" } } }';
 }
+
+export const MULTISELECT_HINT = 'Picks several records in one field and saves each as a line. Refers to a form or model that describes a line and has a lookup field.';
+export const LAYOUT_HINT = 'Section: a titled part. Tabs and sidebar: each section inside is one tab. Columns: each thing inside is one column. Any of them goes inside any other.';
 
 function rowLabel(p: MetaParam): string {
   return p.label_name || p.param_name || p.field_path;
@@ -175,6 +185,9 @@ interface ParamForm {
   expression_string: string;
   /** How a consolidate merges this field (GroupType); empty: first. */
   group_type: string;
+  description: string;
+  /** The setting it keeps its value in, on a form with no table. */
+  config: string;
   /** json_config as text; it must be valid JSON. */
   json_config: string;
 }
@@ -244,6 +257,8 @@ function emptyParam(order: number, parentId: number | null): ParamForm {
     max_value: '',
     column_width: '',
     expression_string: '',
+    description: '',
+    config: '',
     group_type: '',
     json_config: '',
   };
@@ -275,6 +290,8 @@ function toParamForm(p: MetaParam): ParamForm {
     max_value: p.max_value ?? '',
     column_width: p.column_width ?? '',
     expression_string: p.expression_string ?? '',
+    description: p.description ?? '',
+    config: p.config ?? '',
     group_type: p.group_type ?? '',
     json_config: p.json_config ? JSON.stringify(p.json_config, null, 2) : '',
   };
@@ -306,6 +323,8 @@ function toParamInput(f: ParamForm): MetaParamInput {
     max_value: f.max_value.trim() || null,
     column_width: f.column_width.trim() || null,
     expression_string: f.expression_string.trim() || null,
+    description: f.description.trim() || null,
+    config: f.config.trim() || null,
     group_type: (f.group_type || null) as MetaParam['group_type'],
     json_config: f.json_config.trim() ? (JSON.parse(f.json_config) as Record<string, unknown>) : null,
   };
@@ -325,7 +344,7 @@ export const GROUP_TYPES: [string, string][] = [
 ];
 
 /** Param types that hold no value of their own, so they can't be calculated. */
-export const NOT_CALCULATED = ['detail', 'subgrid', 'singlefile', 'multifile', 'document', 'gl', 'signature', 'button'];
+export const NOT_CALCULATED = ['detail', 'subgrid', 'singlefile', 'multifile', 'connector', 'document', 'gl', 'signature', 'button'];
 
 /**
  * A field's formula (expression_string): with one, forms work it out and keep it read-only.
@@ -460,7 +479,7 @@ export function MetaParamsPanel({ meta, options }: { meta: Meta; options: MetaOp
   async function load() {
     setError(null);
     try {
-      setTree(await metaApi.params(meta.id));
+      setTree(await metaApi.params(meta.id, false, false, true));
     } catch (err) {
       setError(err instanceof ApiError ? err.message : t('The {rows} could not be loaded.', { rows: t(`${noun}s`) }));
     } finally {
@@ -475,7 +494,7 @@ export function MetaParamsPanel({ meta, options }: { meta: Meta; options: MetaOp
 
   function openNew(parentId: number | null) {
     const siblings = parentId ? findNode(tree, parentId)?.children ?? [] : tree;
-    setForm(emptyParam(siblings.length + 1, parentId));
+    setForm(emptyParam(Math.max(0, ...siblings.map((s) => s.order_number)) + 1, parentId));
     setShownSection(t("Basics"));
     setFieldErrors({});
     setError(null);
@@ -668,6 +687,13 @@ export function MetaParamsPanel({ meta, options }: { meta: Meta; options: MetaOp
   const blocked = editing && editing !== 'new' ? descendantIds(editing).add(editing.id) : new Set<number>();
   const parentChoices = flatten(tree).filter((c) => !blocked.has(c.id));
   const dataTypes = DATA_TYPES.includes(form.data_type) ? DATA_TYPES : [form.data_type, ...DATA_TYPES];
+  // A form's fields go inside its sections, tabs…; elsewhere any row may hold others.
+  const laysOut = ['form', 'model'].includes(meta.type?.code ?? '');
+  const holds = (p: MetaParam) => !laysOut || isLayout(p) || !!p.children?.length;
+  const layoutIds = new Set(allRows(tree).filter(isLayout).map((p) => String(p.id)));
+  const insideChoices = laysOut ? parentChoices.filter((c) => layoutIds.has(String(c.id)) || String(c.id) === form.parent_id) : parentChoices;
+  const inLayout = !form.parent_id || layoutIds.has(form.parent_id);
+  const layout = isLayout(form);
   const listClass = view === 'cards' ? 'grid grid-cols-[repeat(auto-fill,minmax(280px,1fr))] gap-5' : 'flex flex-col gap-2';
 
   return (
@@ -779,6 +805,7 @@ export function MetaParamsPanel({ meta, options }: { meta: Meta; options: MetaOp
                 node={p}
                 accent={look.ink}
                 noun={noun}
+                holds={holds}
                 optionName={optionName}
                 onAdd={openNew}
                 onEdit={openEdit}
@@ -844,13 +871,19 @@ export function MetaParamsPanel({ meta, options }: { meta: Meta; options: MetaOp
                   <NativeSelect
                     label={t("Data type")}
                     labelTooltip={t("What kind of value it holds. Decides the input (text, number, date picker, toggle…), how it is formatted and checked, and which settings below apply.")}
-                    value={form.data_type}
-                    onChange={(e) => set('data_type', e.target.value)}
-                    hint={fe('data_type')}
-                    options={dataTypes.map((item) => ({ label: item, value: item }))}
+                    value={layout ? `layout:${layoutKind(form)}` : isMultiselect(form) ? 'detail:multiselect' : form.data_type}
+                    onChange={(e) => {
+                      const [type, kind] = e.target.value.split(':');
+                      setForm((f) => ({ ...f, data_type: type, render_type: kind ?? (isLayout(f) || isMultiselect(f) ? '' : f.render_type) }));
+                    }}
+                    hint={fe('data_type') ?? (layout ? t(LAYOUT_HINT) : isMultiselect(form) ? t(MULTISELECT_HINT) : undefined)}
+                    options={[...(laysOut ? LAYOUTS.map((k) => ({ label: t('{name} (holds fields)', { name: t(LAYOUT_NAMES[k]) }), value: `layout:${k}` })) : []), ...dataTypes.filter((item) => item !== 'layout').map((item) => ({ label: item === 'subgrid' && meta.type?.code === 'model' ? t('subgrid (workspace section)') : item, value: item })), ...(laysOut || isMultiselect(form) ? [{ label: t('multiselect'), value: 'detail:multiselect' }] : [])]}
                   />
                 )}
               </div>
+              {['form', 'model'].includes(meta.type?.code ?? '') && (
+                <TextArea label={t('Description')} tooltip={t('Forms show it on hover, on a help icon by the label.')} rows={2} value={form.description} onChange={(v) => set('description', v)} />
+              )}
             </Section>
 
             <Section title={t("Placement")}>
@@ -861,7 +894,7 @@ export function MetaParamsPanel({ meta, options }: { meta: Meta; options: MetaOp
                   value={form.parent_id}
                   onChange={(e) => set('parent_id', e.target.value)}
                   hint={fe('parent_id')}
-                  options={[{ label: t("Top level"), value: '' }, ...parentChoices.map((c) => ({ label: c.label, value: String(c.id) }))]}
+                  options={[{ label: t("Top level"), value: '' }, ...insideChoices.map((c) => ({ label: c.label, value: String(c.id) }))]}
                 />
                 <Input
                   label={t("Order")}
@@ -875,14 +908,14 @@ export function MetaParamsPanel({ meta, options }: { meta: Meta; options: MetaOp
               </div>
             </Section>
 
-            {linkSettings.some(Boolean) && (
+            {!layout && linkSettings.some(Boolean) && (
             <Section title={t("Link and display")}>
               <div className="grid gap-4 sm:grid-cols-2">
                 {shows('ref_meta_id', 'ref_meta_id') && (
                   <MetaLookupField
                     label={t("Refers to")}
                     isOptional
-                    labelTooltip={refHint(meta.type?.code)}
+                    labelTooltip={meta.type?.code === 'model' && form.data_type === 'subgrid' ? t('The model or other meta shown as a section when a record is opened. Its lookup to this model keeps it to that record.') : form.data_type === 'connector' ? t('The meta whose records this field connects.') : refHint(meta.type?.code)}
                     value={form.ref_meta_id}
                     onChange={(v) => set('ref_meta_id', v)}
                     hint={fe('ref_meta_id')}
@@ -951,17 +984,32 @@ export function MetaParamsPanel({ meta, options }: { meta: Meta; options: MetaOp
             </Section>
             )}
 
-            {['form', 'excel_import'].includes(meta.type?.code ?? '') && ['string', 'integer'].includes(form.data_type) && (
+            {((typeCode === 'form' && !meta.table_name && !layout && !NOT_CALCULATED.includes(form.data_type)) || form.config) && (
+              <Section title={t("Setting")}>
+                <Input
+                  label={t("Setting code")}
+                  isOptional
+                  labelTooltip={t("The form saves this field as a setting instead of in a table. Scripts read it with getConfig('code'). Use one code on several forms to share the setting.")}
+                  placeholder={`${meta.code}.${form.field_path || form.param_name || 'field'}`}
+                  value={form.config}
+                  onChange={(v) => set('config', v)}
+                  isInvalid={!!fe('config')}
+                  hint={fe('config') ?? (form.config ? t('In queries :{name}, in default values and filters {{name}}, in criteria {name}.', { name: `config_${form.config.trim().replace(/\W/g, '_')}` }) : undefined)}
+                />
+              </Section>
+            )}
+
+            {['form', 'excel_import', 'model'].includes(meta.type?.code ?? '') && ['string', 'integer'].includes(form.data_type) && (
               <Section title={t("Autonumber")}>
                 <AutonumberEditor
                   json={form.json_config}
-                  fields={tree.map((p) => p.field_path).filter((f) => f !== form.field_path)}
+                  fields={allRows(tree).filter((p) => !isLayout(p)).map((p) => p.field_path).filter((f) => f !== form.field_path)}
                   onChange={(v) => set('json_config', v)}
                 />
               </Section>
             )}
 
-            {meta.type?.code === 'datagrid' && !form.parent_id && (
+            {['datagrid', 'model'].includes(meta.type?.code ?? '') && inLayout && !layout && (
               <Section title={t("Grid column")}>
                 <Input
                   label={t("Width (px)")}
@@ -976,13 +1024,13 @@ export function MetaParamsPanel({ meta, options }: { meta: Meta; options: MetaOp
               </Section>
             )}
 
-            {meta.type?.code === 'form' && !NOT_CALCULATED.includes(form.data_type) && (
+            {['form', 'model'].includes(meta.type?.code ?? '') && !layout && !NOT_CALCULATED.includes(form.data_type) && (
               <Section title={t("Calculated")}>
                 <FormulaInput value={form.expression_string} error={fe('expression_string')} onChange={(v) => set('expression_string', v)} />
               </Section>
             )}
 
-            {meta.type?.code === 'form' && !NOT_CALCULATED.includes(form.data_type) && !form.is_primary && (
+            {['form', 'model'].includes(meta.type?.code ?? '') && !layout && !NOT_CALCULATED.includes(form.data_type) && !form.is_primary && (
               <Section title={t("Consolidate")}>
                 <NativeSelect
                   label={t("Group")}
@@ -996,15 +1044,43 @@ export function MetaParamsPanel({ meta, options }: { meta: Meta; options: MetaOp
               </Section>
             )}
 
-            {meta.type?.code === 'form' && !form.parent_id && (
+            {['form', 'model'].includes(meta.type?.code ?? '') && !form.parent_id && !layout && (
               <Section title={t("Form layout")}>
                 <GroupInput json={form.json_config} groups={groupNames(tree)} onChange={(v) => set('json_config', v)} />
+              </Section>
+            )}
+
+            {['form', 'model'].includes(meta.type?.code ?? '') && !layout && form.data_type !== 'subgrid' && (
+              <Section title={t("Criteria")}>
+                <FieldRulesEditor
+                  json={form.json_config}
+                  param={{ data_type: form.data_type, is_select: form.is_select, ref_meta_id: Number(form.ref_meta_id) || null }}
+                  metaId={meta.id}
+                  fields={allRows(tree).filter((p) => p.field_path !== form.field_path)}
+                  onChange={(v) => set('json_config', v)}
+                />
+                {fe('json_config') && <p className="text-sm text-error-primary">{fe('json_config')}</p>}
+              </Section>
+            )}
+
+            {['form', 'model'].includes(meta.type?.code ?? '') && form.data_type === 'detail' && !isMultiselect(form) && (
+              <Section title={t("Fill lines")}>
+                <LineFillEditor
+                  json={form.json_config}
+                  lineFormId={Number(form.ref_meta_id) || null}
+                  metaId={meta.id}
+                  fields={allRows(tree).filter((p) => p.field_path !== form.field_path)}
+                  metas={metaChoices(options.filter((o) => o.type === 'datagrid' || o.type === 'model'))}
+                  onChange={(v) => set('json_config', v)}
+                />
               </Section>
             )}
 
             <Section title={t("Behaviour")}>
               <div className="grid gap-4 sm:grid-cols-2">
                 <Toggle label={t("Visible")} tooltip={t("Shown on the screen.")} isSelected={form.is_show} onChange={(v) => set('is_show', v)} />
+                {!layout && (
+                <>
                 {form.data_type === 'map' && <JsonFlag json={form.json_config} flag="map_popup" label={t('Map in a popup')} tooltip={t('The form shows the address box with a pin button that opens the map, instead of the map under it.')} onChange={(v) => set('json_config', v)} />}
                 {shows('is_required', 'is_required') && (
                   <Toggle label={t("Required")} tooltip={t("Must have a value.")} isSelected={form.is_required} onChange={(v) => set('is_required', v)} />
@@ -1043,8 +1119,10 @@ export function MetaParamsPanel({ meta, options }: { meta: Meta; options: MetaOp
                     onChange={(v) => set('is_mandatory_criteria', v)}
                   />
                 )}
+                </>
+                )}
               </div>
-              <CodeEditor
+              {!layout && <CodeEditor
                 language="json"
                 label={t("Config (JSON)")}
                 isOptional
@@ -1055,7 +1133,7 @@ export function MetaParamsPanel({ meta, options }: { meta: Meta; options: MetaOp
                 placeholder={configHint(form.data_type, meta.type?.code)}
                 isInvalid={!!fe('json_config')}
                 hint={fe('json_config')}
-              />
+              />}
             </Section>
             </ShownSection.Provider>
             </div>
@@ -1078,7 +1156,9 @@ export function MetaParamsPanel({ meta, options }: { meta: Meta; options: MetaOp
         <ConfirmDialog
           title={t('Delete {name}?', { name: rowLabel(deleting) })}
           message={
-            descendantIds(deleting).size > 0
+            isLayout(deleting) && deleting.children?.length
+              ? t('What is inside it stays on the form, one level up.')
+              : descendantIds(deleting).size > 0
               ? t("Everything nested inside it ({count}) is deleted too. This can't be undone.", { count: descendantIds(deleting).size })
               : t("This can't be undone.")
           }
@@ -1094,6 +1174,8 @@ export function MetaParamsPanel({ meta, options }: { meta: Meta; options: MetaOp
 
 interface RowProps {
   node: MetaParam;
+  /** Whether others can be added inside a row. */
+  holds: (p: MetaParam) => boolean;
   noun: string;
   optionName: Map<number, string>;
   onAdd: (parentId: number) => void;
@@ -1105,7 +1187,7 @@ interface RowProps {
 function RowFacts({ node, optionName }: { node: MetaParam; optionName: Map<number, string> }) {
   return (
     <div className="flex flex-wrap gap-1.5">
-      <Badge type="color" size="sm" color="gray">{node.data_type}</Badge>
+      <Badge type="color" size="sm" color={isLayout(node) ? 'brand' : 'gray'}>{isLayout(node) ? t(LAYOUT_NAMES[layoutKind(node)]) : node.data_type}</Badge>
       {node.ref_meta_id && (
         <BadgeWithIcon type="color" size="sm" color="brand" iconLeading={Link01}>
           {optionName.get(node.ref_meta_id) ?? t('Meta {id}', { id: node.ref_meta_id })}
@@ -1120,7 +1202,7 @@ function RowFacts({ node, optionName }: { node: MetaParam; optionName: Map<numbe
 }
 
 /** A top-level row as a card. Its nested rows are listed inside. */
-function RowCard({ node, accent, noun, optionName, onAdd, onEdit, onDelete }: RowProps & { accent: string }) {
+function RowCard({ node, holds, accent, noun, optionName, onAdd, onEdit, onDelete }: RowProps & { accent: string }) {
   const children = node.children ?? [];
   return (
     <article className={`flex flex-col rounded-xl bg-primary shadow-xs ring-1 ring-secondary ring-inset ${node.is_show ? '' : 'opacity-75'}`}>
@@ -1152,6 +1234,7 @@ function RowCard({ node, accent, noun, optionName, onAdd, onEdit, onDelete }: Ro
               node={c}
               depth={0}
               noun={noun}
+              holds={holds}
               optionName={optionName}
               onAdd={onAdd}
               onEdit={onEdit}
@@ -1162,16 +1245,18 @@ function RowCard({ node, accent, noun, optionName, onAdd, onEdit, onDelete }: Ro
       )}
 
       <div className="mt-auto px-3 pt-3 pb-3">
-        <Button color="tertiary" size="sm" iconLeading={Plus} className="w-full" onPress={() => onAdd(node.id)}>
-          {t("Add inside")}
-        </Button>
+        {holds(node) && (
+          <Button color="tertiary" size="sm" iconLeading={Plus} className="w-full" onPress={() => onAdd(node.id)}>
+            {t("Add inside")}
+          </Button>
+        )}
       </div>
     </article>
   );
 }
 
 /** A top-level row on one line, its nested rows listed under it. */
-function RowInline({ node, accent, noun, optionName, onAdd, onEdit, onDelete }: RowProps & { accent: string }) {
+function RowInline({ node, holds, accent, noun, optionName, onAdd, onEdit, onDelete }: RowProps & { accent: string }) {
   const children = node.children ?? [];
   return (
     <article className={`rounded-xl bg-primary shadow-xs ring-1 ring-secondary ring-inset ${node.is_show ? '' : 'opacity-75'}`}>
@@ -1185,7 +1270,7 @@ function RowInline({ node, accent, noun, optionName, onAdd, onEdit, onDelete }: 
           <RowFacts node={node} optionName={optionName} />
         </div>
         <div className="flex shrink-0 gap-0.5">
-          <IconAction icon={Plus} label={t('Add {row} inside {name}', { row: t(noun), name: rowLabel(node) })} onPress={() => onAdd(node.id)} />
+          {holds(node) && <IconAction icon={Plus} label={t('Add {row} inside {name}', { row: t(noun), name: rowLabel(node) })} onPress={() => onAdd(node.id)} />}
           <IconAction icon={Edit01} label={t('Edit {name}', { name: rowLabel(node) })} onPress={() => onEdit(node)} />
           <IconAction icon={Trash01} danger label={t('Delete {name}', { name: rowLabel(node) })} onPress={() => onDelete(node)} />
         </div>
@@ -1199,6 +1284,7 @@ function RowInline({ node, accent, noun, optionName, onAdd, onEdit, onDelete }: 
               node={c}
               depth={0}
               noun={noun}
+              holds={holds}
               optionName={optionName}
               onAdd={onAdd}
               onEdit={onEdit}
@@ -1211,7 +1297,7 @@ function RowInline({ node, accent, noun, optionName, onAdd, onEdit, onDelete }: 
   );
 }
 
-function NestedRow({ node, depth, noun, optionName, onAdd, onEdit, onDelete }: RowProps & { depth: number }) {
+function NestedRow({ node, holds, depth, noun, optionName, onAdd, onEdit, onDelete }: RowProps & { depth: number }) {
   const children = node.children ?? [];
   return (
     <li>
@@ -1220,14 +1306,14 @@ function NestedRow({ node, depth, noun, optionName, onAdd, onEdit, onDelete }: R
         <div className="min-w-0 flex-1">
           <span className={`block truncate text-sm font-medium ${node.is_show ? 'text-secondary' : 'text-quaternary'}`}>{rowLabel(node)}</span>
         </div>
-        <span className="hidden shrink-0 text-xs text-tertiary sm:inline">{node.data_type}</span>
+        <span className="hidden shrink-0 text-xs text-tertiary sm:inline">{isLayout(node) ? t(LAYOUT_NAMES[layoutKind(node)]) : node.data_type}</span>
         {node.ref_meta_id && (
           <span className="shrink-0 text-fg-brand-secondary" title={t('Links to {name}', { name: optionName.get(node.ref_meta_id) ?? t('another meta') })}>
             <Link01 className="size-3.5" />
           </span>
         )}
         <div className="flex shrink-0 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-within:opacity-100">
-          <IconAction icon={Plus} label={t('Add {row} inside {name}', { row: t(noun), name: rowLabel(node) })} onPress={() => onAdd(node.id)} />
+          {holds(node) && <IconAction icon={Plus} label={t('Add {row} inside {name}', { row: t(noun), name: rowLabel(node) })} onPress={() => onAdd(node.id)} />}
           <IconAction icon={Edit01} label={t('Edit {name}', { name: rowLabel(node) })} onPress={() => onEdit(node)} />
           <IconAction icon={Trash01} danger label={t('Delete {name}', { name: rowLabel(node) })} onPress={() => onDelete(node)} />
         </div>
@@ -1240,6 +1326,7 @@ function NestedRow({ node, depth, noun, optionName, onAdd, onEdit, onDelete }: R
               node={c}
               depth={depth + 1}
               noun={noun}
+              holds={holds}
               optionName={optionName}
               onAdd={onAdd}
               onEdit={onEdit}

@@ -1,4 +1,6 @@
 import { createContext, useContext, useMemo, type ReactNode } from 'react';
+import type { MetaParam } from '../lib/metaApi';
+import { filtersOf, RuleVars } from './fieldRules';
 
 /** setLookupCriteria(path, {field: value}): exact values a lookup's records must have, by path (lines.item_id). */
 export type LookupCriteria = Record<string, Record<string, string>>;
@@ -18,8 +20,9 @@ export function LookupCriteriaScope({ detail, children }: { detail: string; chil
   return <LookupCriteriaContext.Provider value={ctx}>{children}</LookupCriteriaContext.Provider>;
 }
 
-/** The criteria a script set on this lookup field (where it sits), or undefined. */
-export function useLookupCriteria(field: string): Record<string, string> | undefined {
+/** What this lookup's records must have: its own filters (fieldRules) and what a script set for it where it sits, or undefined. */
+export function useLookupCriteria(param: MetaParam): Record<string, string> | undefined {
   const { all, prefix } = useContext(LookupCriteriaContext);
-  return all[prefix + field];
+  const both = JSON.stringify({ ...filtersOf(param, useContext(RuleVars)), ...all[prefix + param.field_path] });
+  return useMemo(() => (both === '{}' ? undefined : (JSON.parse(both) as Record<string, string>)), [both]);
 }

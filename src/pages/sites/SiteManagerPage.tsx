@@ -53,7 +53,6 @@ import { Toggle } from '@/components/base/toggle/toggle';
 import { cx } from '@/utils/cx';
 import { t } from '@/i18n';
 import { SaveButton } from '@/components/SaveButton';
-import { DesignPickButton } from '../../components/DesignPickerModal';
 
 import { SkeletonChart, SkeletonList, SkeletonSettings } from '@/components/Skeletons';
 type Tab = 'pages' | 'settings' | 'domains' | 'forms' | 'visits';
@@ -518,10 +517,7 @@ function PagePanel({
             <Counter value={page.description} max={160} />
           </p>
         </div>
-        <div>
-          <Input label={t('Image for shared links')} value={page.image ?? ''} onChange={(v) => onChange({ image: v })} placeholder="https://…" />
-          <DesignPickButton className="mt-1" onPick={(picture) => onChange({ image: picture.url })} />
-        </div>
+        <Input label={t('Image for shared links')} value={page.image ?? ''} onChange={(v) => onChange({ image: v })} placeholder="https://…" />
       </section>
 
       {saved ? (

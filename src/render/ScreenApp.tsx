@@ -10,7 +10,7 @@ const Loading = () => <div className="min-h-screen" aria-busy="true" />;
 
 /**
  * Layout route for built-in pages (screen metas): the page shows inside the app whose menu
- * holds its screen, e.g. /market/contracts inside the Tender market app. A page no app holds
+ * holds its screen, e.g. /admin/roles inside the User management app. A page no app holds
  * falls back to the main shell. The frame stays mounted while moving between its screens.
  */
 export function ScreenApp() {

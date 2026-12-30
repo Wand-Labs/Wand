@@ -46,6 +46,9 @@ export function drillParams(d: Drilldown, values: Record<string, unknown>): Reco
   return out;
 }
 
+/** Sent on window with a meta's id when one of its records changed outside its grid. */
+export const RECORD_CHANGED = 'record-changed';
+
 const DrilldownContext = createContext<((target: DrillTarget) => void) | null>(null);
 
 export const DrilldownContextProvider = DrilldownContext.Provider;

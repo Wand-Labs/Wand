@@ -1,4 +1,5 @@
 import { api } from './api';
+import { queryString, type ListQuery } from './dataApi';
 
 export type ChartType = 'column' | 'bar' | 'line' | 'area' | 'pie' | 'donut' | 'kpi' | 'table';
 export type Aggregate = 'count' | 'sum' | 'avg' | 'min' | 'max';
@@ -41,6 +42,8 @@ export interface ChartData {
   format: ChartFormat;
   /** The column the rows are grouped by. */
   group_by: string | null;
+  /** That column's label, when it is a model's field. */
+  group_label?: string | null;
   bucket: Bucket | null;
   series: { key: string; label: string }[];
   rows: ChartRow[];
@@ -49,6 +52,8 @@ export interface ChartData {
   kpi?: { value: number | null; previous: number | null };
   /** The chart's filters: value the default, current what this load used (null: dropped). */
   filters?: ChartFilter[];
+  /** A model's required filters still empty: nothing is shown until they are set. */
+  missing_filters?: string[];
 }
 
 export interface ChartFilter {
@@ -63,6 +68,8 @@ export interface ChartFilter {
 export interface ChartColumn {
   name: string;
   kind: 'number' | 'date' | 'text' | 'boolean';
+  /** A model's field: what it is called. */
+  label?: string;
 }
 
 /** A dashboard's date range, both days included, as YYYY-MM-DD. */
@@ -76,6 +83,9 @@ export interface DashboardFilters {
   id: number;
   values: Record<string, string>;
 }
+
+/** Which of a model's records its chart shows. */
+export type ChartRecords = Pick<ListQuery, 'search' | 'filter' | 'scope'>;
 
 /**
  * The query string: the date range, filter[column]=value for each filter value the viewer changed,
@@ -96,7 +106,14 @@ const range = (r: DateRange, filters: Record<string, string> = {}, dashboard?: D
 /** Chart metas: their numbers, and for the builder previews and columns (backend: ChartController). */
 export const chartApi = {
   data: (metaId: number, r: DateRange = {}, filters: Record<string, string> = {}, dashboard?: DashboardFilters) => api<ChartData>(`/metas/${metaId}/chart${range(r, filters, dashboard)}`),
+  /** A model's or datagrid's own chart, of the records its grid's search and filters leave; own: as this person set it up instead. */
+  ofModel: (metaId: number, records: ChartRecords, filters: Record<string, string> = {}, own?: ChartConfig) => {
+    // An emptied filter is sent too: it drops the chart's default.
+    const query = [queryString({ ...records }).slice(1), ...Object.entries(filters).map(([c, v]) => `chart[${encodeURIComponent(c)}]=${encodeURIComponent(v)}`)].filter(Boolean).reduce((q, part) => `${q}${q ? '&' : '?'}${part}`, '');
+    return own ? api<ChartData>(`/metas/${metaId}/chart/preview${query}`, { method: 'POST', body: JSON.stringify({ config: own }), notify: false }) : api<ChartData>(`/metas/${metaId}/chart${query}`);
+  },
   preview: (metaId: number, config: ChartConfig, r: DateRange = {}) =>
-    api<ChartData>(`/metas/${metaId}/chart/preview`, { method: 'POST', body: JSON.stringify({ config, ...r }) }),
+    // The preview tells what is still missing itself.
+    api<ChartData>(`/metas/${metaId}/chart/preview`, { method: 'POST', body: JSON.stringify({ config, ...r }), notify: false }),
   columns: (metaId: number) => api<ChartColumn[]>(`/metas/${metaId}/columns`),
 };

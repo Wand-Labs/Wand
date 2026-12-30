@@ -6,7 +6,7 @@ export interface Screen {
   id: number;
   code: string;
   name: string;
-  /** Where the page lives, e.g. /market/contracts. */
+  /** Where the page lives, e.g. /admin/roles. */
   path: string;
   /** The apps whose menu holds this screen. */
   app_ids: number[];
@@ -35,7 +35,7 @@ export function useScreens(): Screen[] | null {
 
 /**
  * The screen an address belongs to: the longest screen path it starts with, else a screen in
- * the same first segment (so /market/companies/5 still opens inside the market app).
+ * the same first segment (so /admin/roles/5 still opens inside the User management app).
  */
 export function screenFor(screens: Screen[], pathname: string): Screen | undefined {
   const within = screens

@@ -78,6 +78,8 @@ const QUIET = [
   /^\/chats(\/|\?|$)/,
   // A read sent as POST (many ids): it saves nothing.
   /^\/metas\/\d+\/consolidate\//,
+  // A service button: its dialog says how it went, or asks for something first.
+  /^\/metas\/\d+\/service\//,
   // A form script's fill(): rows read by code.
   /^\/run\/rows$/,
 ];

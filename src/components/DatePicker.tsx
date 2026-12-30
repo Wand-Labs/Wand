@@ -58,6 +58,7 @@ export function DatePicker({
   isRequired,
   isInvalid,
   hint,
+  labelTooltip,
   min,
   max,
 }: {
@@ -70,6 +71,8 @@ export function DatePicker({
   isRequired?: boolean;
   isInvalid?: boolean;
   hint?: string;
+  /** A help icon after the label, showing this on hover. */
+  labelTooltip?: string;
   /** The earliest and latest that can be picked, in the same shape as value (render/dateLimits). */
   min?: string;
   max?: string;
@@ -103,7 +106,7 @@ export function DatePicker({
       >
         {label && (
           // Inside the outline: rests over the empty date, rises into its top edge (styles/floating-label.css).
-          <Label floating isRequired={isRequired}>
+          <Label floating isRequired={isRequired} tooltip={labelTooltip}>
             {label}
           </Label>
         )}

@@ -2,15 +2,17 @@ import { useEffect, useState } from 'react';
 import { fillTokens } from '../lib/sessionApi';
 import { ApiError } from '../lib/api';
 import { dataApi, onDataWrite, type DataRow } from '../lib/dataApi';
-import { metaApi, type Meta, type MetaAction, type MetaParam } from '../lib/metaApi';
+import { isLayout, metaApi, type Meta, type MetaAction, type MetaParam } from '../lib/metaApi';
 import { workflowApi, type WorkflowDef } from '../lib/workflowApi';
 import { glApi } from '../lib/glApi';
 import { t } from '@/i18n';
 
 export interface MetaDef {
   meta: Meta;
-  /** Params as a tree, ordered. */
+  /** Params as a tree, ordered; a form's fields without what lays them out, in the order it shows them. */
   params: MetaParam[];
+  /** A form's params with its sections, tabs… (isLayout), their fields inside. */
+  tree?: MetaParam[];
 }
 
 /*
@@ -31,12 +33,16 @@ export function clearRenderCache() {
   lookups.clear();
 }
 
+/** The fields in a tree of sections, tabs…: what is inside a hidden one is hidden. */
+const fieldsOf = (tree: MetaParam[], hidden = false): MetaParam[] =>
+  tree.flatMap((p) => (isLayout(p) ? fieldsOf(p.children ?? [], hidden || !p.is_show) : [hidden ? { ...p, is_show: false } : p]));
+
 /** One meta and its params, from the session cache (loaded once). */
 export function loadDef(id: number): Promise<MetaDef> {
   let p = defs.get(id);
   if (!p) {
     // Screens show names and labels in the user's language (see languageApi).
-    p = Promise.all([metaApi.get(id, true), metaApi.params(id, true, true)]).then(([meta, params]) => ({ meta, params }));
+    p = Promise.all([metaApi.get(id, true), metaApi.params(id, true, true, true)]).then(([meta, tree]) => ({ meta, params: fieldsOf(tree), tree }));
     p.catch(() => defs.delete(id));
     defs.set(id, p);
   }
@@ -233,8 +239,8 @@ export function useLookupLabels(params: MetaParam[]): Map<string, Map<string, st
   return labels;
 }
 
-/** Choices for a lookup param: up to 100 records from the meta it refers to. */
-export function useLookup(param: MetaParam | undefined, scope?: Record<string, string>) {
+/** Choices for a lookup param: up to 100 records from the meta it refers to. round: bumped to load them again. */
+export function useLookup(param: MetaParam | undefined, scope?: Record<string, string>, round = 0) {
   const refId = param?.is_select ? param.ref_meta_id : null;
   const fieldsKey = param ? JSON.stringify(lookupFields(param)) : '';
   const scopeKey = scope ? JSON.stringify(scope) : '';
@@ -251,7 +257,7 @@ export function useLookup(param: MetaParam | undefined, scope?: Record<string, s
     return () => {
       live = false;
     };
-  }, [refId, fieldsKey, scopeKey]);
+  }, [refId, fieldsKey, scopeKey, round]);
 
   return options;
 }
@@ -336,17 +342,24 @@ export function subgridParams(params: MetaParam[]): (MetaParam & { ref_meta_id: 
   return params.filter((p): p is MetaParam & { ref_meta_id: number } => p.is_show && p.data_type === 'subgrid' && !!p.ref_meta_id);
 }
 
+/** A model is also the workspace of its records when params link other metas to it (data_type subgrid): each is a section. */
+export const isModelWorkspace = (def: { meta: Meta; params: MetaParam[] }) => def.meta.type?.code === 'model' && subgridParams(def.params).length > 0;
+
 /** A detail with json_config.one is one-to-one: at most one record points back, edited as a section of the form, not as lines. */
 export const isOneToOne = (p: MetaParam) => p.json_config?.one === true;
+
+/** A detail drawn as one field that picks several records (render_type multiselect): each pick is a line, on the line form's first lookup. */
+export const isMultiselect = (p: { data_type?: string | null; render_type?: string | null }) => p.data_type === 'detail' && p.render_type === 'multiselect';
 
 /** A subgrid with json_config.display "nested" opens inside its row (an expand arrow per row) instead of under the grid. */
 export const isNestedSubgrid = (p: MetaParam) => p.json_config?.display === 'nested';
 
 /** A grid's toolbar buttons, in order (cached like definitions). */
-export function useActions(gridId: number) {
+export function useActions(gridId: number | null) {
   const [actions, setActions] = useState<MetaAction[] | null>(null);
 
   useEffect(() => {
+    if (gridId === null) return;
     let live = true;
     let p = actionLists.get(gridId);
     if (!p) {

@@ -510,7 +510,7 @@ export function ChartTable({ data, onSelect }: { data: ChartData; onSelect?: OnS
         <thead className="sticky top-0 bg-primary text-left text-xs font-medium text-tertiary">
           <tr className="border-b border-secondary">
             <th scope="col" className="py-2 pr-3 font-medium">
-              {data.bucket ? t("Period") : columnName(data.group_by)}
+              {data.bucket ? t("Period") : (data.group_label ?? columnName(data.group_by))}
             </th>
             {data.series.map((s) => (
               <th key={s.key} scope="col" className="py-2 pl-3 text-right font-medium">

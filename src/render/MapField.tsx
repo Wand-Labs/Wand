@@ -84,6 +84,7 @@ function PlaceBox({
   isRequired,
   isInvalid,
   hint,
+  labelTooltip,
   isDisabled,
   addon,
 }: {
@@ -95,6 +96,7 @@ function PlaceBox({
   isRequired?: boolean;
   isInvalid?: boolean;
   hint?: string;
+  labelTooltip?: string;
   isDisabled?: boolean;
   addon?: ReactNode;
 }) {
@@ -168,6 +170,7 @@ function PlaceBox({
       isRequired={isRequired}
       isInvalid={isInvalid}
       hint={hint}
+      labelTooltip={labelTooltip}
       isDisabled={isDisabled}
       addon={addon}
     />
@@ -331,6 +334,7 @@ export function MapField({
   label,
   value,
   error,
+  labelTooltip,
   isRequired,
   isDisabled,
   popup,
@@ -339,6 +343,7 @@ export function MapField({
   label: string;
   value: string;
   error?: string;
+  labelTooltip?: string;
   isRequired?: boolean;
   isDisabled?: boolean;
   /** The map opens from a pin button instead of sitting under the box. */
@@ -359,6 +364,7 @@ export function MapField({
         isRequired={isRequired}
         isInvalid={!!error}
         hint={hint}
+        labelTooltip={labelTooltip}
         isDisabled={isDisabled}
         addon={<MapPopover label={label} value={value} isDisabled={isDisabled} onChange={onChange} />}
       />
@@ -369,7 +375,7 @@ export function MapField({
     <div className="space-y-1.5">
       <div className="flex items-start gap-2">
         <div className="min-w-0 flex-1">
-          <PlaceBox label={label} value={value} onChange={onChange} isRequired={isRequired} isInvalid={!!error} hint={hint} isDisabled={isDisabled} />
+          <PlaceBox label={label} value={value} onChange={onChange} isRequired={isRequired} isInvalid={!!error} hint={hint} labelTooltip={labelTooltip} isDisabled={isDisabled} />
         </div>
         {!isDisabled && (
           // Level with the box, under its label.
@@ -390,7 +396,7 @@ export function MapField({
  * A map param in a detail line: the place's address in a small box (searching as you type), and a
  * pin button that opens the map in a popover to pick the place.
  */
-export function LineMapField({ label, value, error, isRequired, onChange }: { label: string; value: string; error?: string; isRequired?: boolean; onChange: (value: string) => void }) {
+export function LineMapField({ label, value, error, isRequired, isDisabled, onChange }: { label: string; value: string; error?: string; isRequired?: boolean; isDisabled?: boolean; onChange: (value: string) => void }) {
   return (
     <PlaceBox
       ariaLabel={label}
@@ -400,7 +406,8 @@ export function LineMapField({ label, value, error, isRequired, onChange }: { la
       isRequired={isRequired}
       isInvalid={!!error}
       hint={error}
-      addon={<MapPopover label={label} value={value} onChange={onChange} />}
+      isDisabled={isDisabled}
+      addon={<MapPopover label={label} value={value} isDisabled={isDisabled} onChange={onChange} />}
     />
   );
 }

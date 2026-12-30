@@ -150,6 +150,10 @@ export interface MetaParam {
   param_name: string;
   column_path: string | null;
   label_name: string | null;
+  /** What the field is for: a tooltip on its label in forms. */
+  description?: string | null;
+  /** A model's own column (who made a record, its company…): the server fills it in, so forms leave it out. */
+  is_managed?: boolean;
   data_type: string;
   data_mask: string | null;
   render_type: string | null;
@@ -173,6 +177,8 @@ export interface MetaParam {
   display_field: string | null;
   /** A lookup: the looked-up record's field it stores (empty: id). */
   value_field: string | null;
+  /** On a form with no table: the setting this field keeps its value in (backend: UserSettings). */
+  config?: string | null;
   /** A lookup: the field it shows, worked out by the server. Read only. */
   display_as?: string | null;
   /**
@@ -199,6 +205,11 @@ export interface MetaParam {
   json_config: Record<string, unknown> | null;
   children?: MetaParam[];
 }
+
+/** What a param of data_type "layout" draws (its render_type): it holds fields and others like it, and no value. */
+export const LAYOUTS = ["section", "tabs", "sidebar", "columns"] as const;
+export type LayoutKind = (typeof LAYOUTS)[number];
+export const isLayout = (p: { data_type?: string | null }) => p.data_type === "layout";
 
 export type MetaInput = Partial<
   Omit<Meta, "id" | "type" | "ref_meta" | "params_count" | "widget" | "tags">
@@ -329,10 +340,10 @@ export const metaApi = {
     api<Tag>(`/tags/${id}`, { method: "PUT", body: JSON.stringify(input) }),
   removeTag: (id: number) => api<null>(`/tags/${id}`, { method: "DELETE" }),
 
-  /** effective: what a screen shows with (a grid that reuses another gets the merged params); without it, the meta's own, as the builder edits them. */
-  params: (metaId: number, effective = false, translated = false) =>
+  /** layout: a form's sections, tabs… too, their fields inside (else the fields alone). effective: what a screen shows with (a grid that reuses another gets the merged params); without it, the meta's own, as the builder edits them. */
+  params: (metaId: number, effective = false, translated = false, layout = false) =>
     api<MetaParam[]>(
-      `/metas/${metaId}/params${effective || translated ? `?${[effective && "effective=1", translated && "translated=1"].filter(Boolean).join("&")}` : ""}`,
+      `/metas/${metaId}/params${effective || translated || layout ? `?${[effective && "effective=1", translated && "translated=1", layout && "layout=1"].filter(Boolean).join("&")}` : ""}`,
     ),
   /** batchRef: see ApiOptions (its id for later writes of the same saveTogether). */
   createParam: (metaId: number, input: MetaParamInput, batchRef?: string) =>
@@ -369,6 +380,8 @@ export const metaApi = {
     api<MetaAction[]>(
       `/metas/${gridId}/actions${effective || translated ? `?${[effective && "effective=1", translated && "translated=1"].filter(Boolean).join("&")}` : ""}`,
     ),
+  /** What a service button can do (admins only). */
+  serviceActions: () => api<ServiceOperation[]>('/service-actions'),
   createAction: (gridId: number, input: MetaActionInput) =>
     api<MetaAction>(`/metas/${gridId}/actions`, {
       method: "POST",
@@ -401,12 +414,16 @@ export type ActionKind =
   | "custom"
   | "import"
   | "stage_query"
-  | "consolidate";
+  | "consolidate"
+  | "service"
+  | "connector";
 
 /**
  * One toolbar button of a datagrid (backend: meta_actions). form_meta_id is the form it
  * opens (for delete, the form whose table loses the row; for import, the excel_import meta
- * that loads the file); get_meta_id decides the values
+ * that loads the file; for service, the form whose table the row is in, json_config.service
+ * naming what it does with an outside service: App\Support\ServiceActions; for connector, the grid or
+ * model whose records it connects to the row); get_meta_id decides the values
  * that form opens with. json_config.params maps the get's named parameters to fields of
  * the selected row; json_config.when, the rows the button is there for.
  */
@@ -424,9 +441,16 @@ export interface MetaAction {
   order_number: number;
   /** params: see above; when: criteria on the row's fields, the button is there only for rows that meet it (render/actionWhen). */
   /** open_in: where its form opens, as a drilldown's (a modal when not given). */
-  json_config: { params?: Record<string, string>; when?: string | null; open_in?: 'modal' | 'drawer' | 'page' | null; class?: string | null } | null;
+  json_config: { params?: Record<string, string>; service?: string | null; when?: string | null; open_in?: 'modal' | 'drawer' | 'page' | null; class?: string | null } | null;
   form?: MetaRef | null;
   get?: MetaRef | null;
+}
+
+/** One thing a service button can do with an outside service. */
+export interface ServiceOperation {
+  key: string;
+  label: string;
+  needs_row: boolean;
 }
 
 export type MetaActionInput = Partial<

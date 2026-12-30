@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type ReactNode } from 'react';
+import { useMemo, useRef, useState, type FC, type ReactNode } from 'react';
 import { ChevronDown } from '@untitledui/icons';
 import { useFilter } from 'react-aria';
 import { Button as AriaButton, ComboBox, Group, Input, ListBox } from 'react-aria-components';
@@ -16,12 +16,17 @@ export interface ComboOption {
   label: string;
 }
 
+// The rows of the list that aren't choices: the action, and what an otherwise empty list says above it.
+const ACTION = '__action';
+const EMPTY = '__empty';
+
 /**
  * A searchable select: type to narrow the list, or open it with the chevron. Values are
  * strings, '' meaning nothing picked; emptying the text clears the value.
  * onSearch hears the typed text, for lists loaded from the server: then the caller narrows items,
  * otherwise the field does (React Aria leaves a controlled items list unfiltered). addon sits inside the
- * field before the chevron (a lookup's browse button).
+ * field before the chevron (a lookup's browse button). action: a last row of the list that is always
+ * in view and does something instead of being picked (a lookup's Add).
  */
 export function ComboField({
   label,
@@ -39,6 +44,7 @@ export function ComboField({
   labelTooltip,
   isOptional,
   addon,
+  action,
   isDisabled,
 }: {
   label?: string;
@@ -58,6 +64,7 @@ export function ComboField({
   /** Shows "(optional)" after the label. */
   isOptional?: boolean;
   addon?: ReactNode;
+  action?: { label: string; icon: FC<{ className?: string }>; onSelect: () => void };
   /** Shown but not changeable (e.g. a form script made it read-only). */
   isDisabled?: boolean;
 }) {
@@ -74,18 +81,20 @@ export function ComboField({
     [items, onSearch, showAll, text, selectedLabel, contains],
   );
 
+  const nothing = isLoading ? t('Loading…') : t('No matches');
+  const rows = action ? [...(shown.length ? shown : [{ id: EMPTY, label: nothing }]), { id: ACTION, label: action.label }] : shown;
+
   return (
     <SelectContext.Provider value={{ size }}>
       <ComboBox
         aria-label={ariaLabel}
-        items={shown}
+        items={rows}
         selectedKey={value || null}
-        onSelectionChange={(key) => key !== null && onChange(String(key))}
+        onSelectionChange={(key) => (key === ACTION ? action?.onSelect() : key !== null && onChange(String(key)))}
         onInputChange={(next) => {
           setText(next);
           setShowAll(false);
           onSearch?.(next);
-          if (next === '' && value) onChange('');
         }}
         onOpenChange={(open, trigger) => open && trigger === 'manual' && setShowAll(true)}
         defaultFilter={contains}
@@ -124,6 +133,8 @@ export function ComboField({
             </Label>
           )}
           <Input
+            // Only a person emptying it clears the value: React Aria empties the text itself until a newly picked choice is in its list.
+            onInput={(e) => e.currentTarget.value === '' && value && onChange('')}
             placeholder={placeholder}
             className={cx(
               'min-w-0 flex-1 truncate bg-transparent py-2 pl-3 font-medium text-primary outline-hidden placeholder:font-normal placeholder:text-placeholder',
@@ -149,9 +160,16 @@ export function ComboField({
           <ListBox
             ref={listRef}
             className="outline-hidden"
-            renderEmptyState={() => <p className="px-3 py-2 text-sm text-tertiary">{isLoading ? t('Loading…') : t('No matches')}</p>}
+            renderEmptyState={() => <p className="px-3 py-2 text-sm text-tertiary">{nothing}</p>}
           >
-            {(item: ComboOption) => <SelectItem id={item.id} label={item.label} />}
+            {(item: ComboOption) =>
+              item.id === ACTION ? (
+                // Stays at the bottom of the open list, over the choices scrolling under it.
+                <SelectItem id={ACTION} label={item.label} icon={action?.icon} className="sticky -bottom-1 z-10 mt-1 border-t border-secondary bg-primary pt-1 pb-1" />
+              ) : (
+                <SelectItem id={item.id} label={item.label} isDisabled={item.id === EMPTY} />
+              )
+            }
           </ListBox>
         </Popover>
       </ComboBox>

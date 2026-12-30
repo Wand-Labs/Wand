@@ -30,7 +30,7 @@ const OPS: { value: ConditionOp; label: string }[] = [
 ];
 
 /** The kinds of meta a step can be (backend: ProcessFlow::STEP_TYPES). */
-const STEP_TYPES: Record<string, string> = { form: 'Form', stage_query: 'Stage query', get: 'Get' };
+const STEP_TYPES: Record<string, string> = { form: 'Form', model: 'Model', stage_query: 'Stage query', get: 'Get' };
 
 const NODE_W = 210;
 const HEAD = 38;
@@ -105,8 +105,8 @@ function toDrafts(flow: ProcessFlow): { main: Spot; steps: StepDraft[]; transiti
 }
 
 /**
- * A form's process flow as a canvas (backend: ProcessFlowController). The form is the first
- * node; each step is a form that saves a record, a stage query that runs, or a get that reads
+ * A form's or model's process flow as a canvas (backend: ProcessFlowController). It is the first
+ * node; each step is a form or model that saves a record, a stage query that runs, or a get that reads
  * one. A node takes values in on its left and passes values on from its right. Arrows between
  * nodes are transitions: a step runs after the node it comes from, only when its conditions
  * hold. A step with no arrow into it runs right after the form saves.
@@ -121,7 +121,7 @@ export function ProcessFlowPanel({
   options: MetaOption[];
   /** On the project manager's canvas: no description or buttons, saves by itself, double-click adds a step. */
   embedded?: boolean;
-  /** The meta being dragged in from elsewhere (the project manager's explorer), if any: a form, stage query or get dropped on the canvas becomes a step there. */
+  /** The meta being dragged in from elsewhere (the project manager's explorer), if any: a form, model, stage query or get dropped on the canvas becomes a step there. */
   dragMetaId?: () => number | null;
 }) {
   const choices = useMemo(() => options.filter((o) => o.type && o.type in STEP_TYPES && o.id !== meta.id), [options, meta.id]);
@@ -425,7 +425,7 @@ export function ProcessFlowPanel({
           onDoubleClick={() => step && setEditingStep(step)}
           title={isMain ? undefined : t('Double-click to change or remove this step')}
         >
-          <TypeIcon code={isMain ? 'form' : option?.type} size="sm" />
+          <TypeIcon code={isMain ? (meta.type?.code ?? optionOf.get(String(meta.id))?.type) : option?.type} size="sm" />
           <span className="min-w-0 flex-1">
             <span className="block truncate text-sm font-semibold text-primary">{nodeName(node)}</span>
             <span className="block truncate text-[11px] text-quaternary">
@@ -540,7 +540,7 @@ export function ProcessFlowPanel({
             </Tooltip>
           </h2>
           <p className={embedded ? 'sr-only' : 'mt-1 max-w-3xl text-sm text-tertiary'}>
-            {t('When {name} saves a new record, or a new line is added on a form that uses {name} for its lines, these forms save one too, these stage queries run and these gets read a record, in the same go. If any of them refuses, nothing is saved.', {
+            {t('When {name} saves a new record, or a new line is added on a form that uses {name} for its lines, these forms and models save one too, these stage queries run and these gets read a record, in the same go. If any of them refuses, nothing is saved.', {
               name: meta.name,
             })}
           </p>
@@ -766,7 +766,7 @@ function StepEditor({ step, choices, onClose, onSave, onDelete }: { step: StepDr
     <Modal title={t('Change step')} onClose={onClose} size="md">
       <form onSubmit={onSubmit} className="space-y-5">
         <MetaLookupField
-          label={t('Form, stage query or get')}
+          label={t('Form, model, stage query or get')}
           placeholder={t('Pick one…')}
           value={processId}
           onChange={setProcessId}

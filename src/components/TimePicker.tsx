@@ -121,6 +121,8 @@ export function TimePicker(props: {
   isRequired?: boolean;
   isInvalid?: boolean;
   hint?: string;
+  /** A help icon after the label, showing this on hover. */
+  labelTooltip?: string;
   /** The earliest and latest time, "HH:mm". */
   min?: string;
   max?: string;
@@ -141,6 +143,7 @@ function TimeFieldPicker({
   isRequired,
   isInvalid,
   hint,
+  labelTooltip,
   min,
   max,
 }: Parameters<typeof TimePicker>[0]) {
@@ -175,7 +178,7 @@ function TimeFieldPicker({
       >
         {label && (
           // Inside the outline: rests over the empty time, rises into its top edge (styles/floating-label.css).
-          <Label floating isRequired={isRequired}>
+          <Label floating isRequired={isRequired} tooltip={labelTooltip}>
             {label}
           </Label>
         )}

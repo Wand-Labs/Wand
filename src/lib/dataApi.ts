@@ -24,6 +24,8 @@ export interface ListQuery {
   /** Calendars: only records overlapping [from, to), as YYYY-MM-DD. */
   from?: string;
   to?: string;
+  /** Which of a model's views the records are for: its fields place them (json_config.view_calendar…). */
+  view?: 'calendar' | 'gantt' | 'map';
   /** Filter values by field_path; a query grid's :named parameters take theirs from here too. */
   filter?: Record<string, string>;
   /** Exact values that always hold, whether or not the field is a filter, e.g. a workspace's record (tender_id). */
@@ -44,7 +46,7 @@ const written = <T,>(result: T) => {
 };
 
 /** Plain values become ?k=v; objects become ?k[name]=v, the way Laravel reads arrays. */
-function queryString(q: Record<string, unknown>): string {
+export function queryString(q: Record<string, unknown>): string {
   const params = new URLSearchParams();
   for (const [k, v] of Object.entries(q)) {
     if (v && typeof v === 'object') {
@@ -62,6 +64,52 @@ function queryString(q: Record<string, unknown>): string {
 export interface Facet {
   value: string | number | boolean | null;
   count: number;
+}
+
+/** What a pivot's cells hold; show: the value itself. */
+export type PivotAgg = 'count' | 'sum' | 'avg' | 'min' | 'max' | 'show';
+
+/** Fields down the rows and across the columns (a date as field:month), and what a cell shows. */
+export interface PivotLayout {
+  rows: string[];
+  cols: string[];
+  agg: PivotAgg;
+  value: string;
+}
+
+/** A layout kept under a name, for its maker or shared with everyone (backend: MetaPivot). */
+export interface PivotVersion {
+  id: number;
+  name: string;
+  layout: PivotLayout;
+  is_shared: boolean;
+  /** What a person without a layout of their own starts with. */
+  is_default: boolean;
+  /** Who made it, when that is someone else. */
+  by: string | null;
+  can_edit: boolean;
+}
+
+/** One row or column of a pivot: its values, one per field, and its total. */
+export interface PivotLine {
+  key: unknown[];
+  value: unknown;
+  /** agg show: how many different values it stands for. */
+  different: number;
+}
+
+/** A grid's records grouped down the rows and across the columns, with totals over the records. */
+export interface PivotResult {
+  rows: PivotLine[];
+  cols: PivotLine[];
+  /** [row, column, value, different], for those that have records. */
+  cells: [number, number, unknown, number][];
+  total: unknown;
+  /** Names of looked-up records, by field and value. */
+  labels: Record<string, Record<string, string>>;
+  /** More rows than a pivot shows. */
+  truncated: boolean;
+  missing_filters: string[];
 }
 
 /** A statement meta's rows, ordered by its groups, with totals over every matching row. */
@@ -136,11 +184,25 @@ export interface RecordLogEntry {
   user_name: string | null;
 }
 
+/** What a service button answers: how it went, or something it needs first (a text, one of a list, a file). */
+export interface ServiceResult {
+  message?: string;
+  ask?: { type: 'text' | 'pick' | 'file'; label: string; hint?: string | null; required?: boolean; options?: { id: string; label: string }[] };
+}
+
 export const dataApi = {
   list: (metaId: number, q: ListQuery = {}) => api<Page<DataRow>>(`/metas/${metaId}/data${queryString({ ...q })}`),
   /** For a grid's sidebar: how many records have each value of these filter fields, under the other filters. */
   facets: (metaId: number, fields: string[], q: Pick<ListQuery, 'search' | 'filter' | 'scope'> = {}) =>
     api<Record<string, Facet[]>>(`/metas/${metaId}/facets?${[queryString({ ...q }).slice(1), ...fields.map((f) => `fields[]=${encodeURIComponent(f)}`)].filter(Boolean).join('&')}`),
+  /** The records these filters leave, grouped by the picked fields (field, or a date as field:month). */
+  pivot: (metaId: number, { rows, cols, agg, value }: PivotLayout, q: Pick<ListQuery, 'search' | 'filter' | 'scope'> = {}) =>
+    api<PivotResult>(`/metas/${metaId}/pivot${queryString({ ...q, agg, value, rows: { ...rows }, cols: { ...cols } })}`),
+  /** The pivot versions this person may use: their own and the shared ones. */
+  pivotVersions: (metaId: number) => api<{ versions: PivotVersion[]; can_default: boolean }>(`/metas/${metaId}/pivots`),
+  addPivotVersion: (metaId: number, input: Partial<PivotVersion>) => api<PivotVersion>(`/metas/${metaId}/pivots`, { method: 'POST', body: JSON.stringify(input) }),
+  savePivotVersion: (metaId: number, id: number, input: Partial<PivotVersion>) => api<PivotVersion>(`/metas/${metaId}/pivots/${id}`, { method: 'PUT', body: JSON.stringify(input) }),
+  deletePivotVersion: (metaId: number, id: number) => api<void>(`/metas/${metaId}/pivots/${id}`, { method: 'DELETE' }),
   statement: (metaId: number, q: Pick<ListQuery, 'search' | 'filter' | 'scope'> = {}) => api<StatementResult>(`/metas/${metaId}/statement${queryString({ ...q })}`),
   get: (metaId: number, id: number | string) => api<DataRow>(`/metas/${metaId}/data/${id}`),
   /** A record's logged saves, newest first (metas with is_log). */
@@ -153,6 +215,10 @@ export const dataApi = {
    */
   consolidate: (gridId: number, actionId: number, ids: string[], q: Pick<ListQuery, 'filter' | 'scope'> = {}) =>
     api<DataRow>(`/metas/${gridId}/consolidate/${actionId}${queryString({ ...q })}`, { method: 'POST', body: JSON.stringify({ ids }) }),
+  /** What a connector button's row is connected to, and the field those records are named by. */
+  connections: (gridId: number, actionId: number, id: string) => api<{ records: { id: number; label: string }[]; display_as: string | null }>(`/metas/${gridId}/connections/${actionId}/${id}`),
+  /** Connects the row to these records, and to no others this person can see. */
+  connect: (gridId: number, actionId: number, id: string, ids: number[]) => api<unknown>(`/metas/${gridId}/connections/${actionId}/${id}`, { method: 'PUT', body: JSON.stringify({ ids }) }),
   /** The numbers a new record would get now, by field (json_config.autonumber), without taking them. */
   autonumber: (formId: number, values: Record<string, string>) => api<Record<string, string>>(`/metas/${formId}/autonumber${queryString({ values })}`),
   create: async (metaId: number, values: DataRow) =>
@@ -197,6 +263,13 @@ export const dataApi = {
   runStage: async (metaId: number, params: Record<string, string>, dryRun: boolean) => {
     const result = await api<StageRun>(`/metas/${metaId}/run`, { method: 'POST', body: JSON.stringify({ params, dry_run: dryRun }), notify: !dryRun });
     return dryRun ? result : written(result);
+  },
+  /** Presses a service button on a record (backend: ServiceActionController): what happened, or what it asks for first. */
+  runService: async (gridId: number, actionId: number, input: { id?: string | null; answer?: string; search?: string; file?: File }) => {
+    const body = new FormData();
+    for (const [name, value] of Object.entries(input)) if (value != null) body.append(name, value);
+    const result = await api<ServiceResult>(`/metas/${gridId}/service/${actionId}`, { method: 'POST', body, notify: false });
+    return result.ask ? result : written(result);
   },
   /** An excel_import meta's empty workbook, with its headings. */
   importTemplate: (importMetaId: number, fileName: string) => downloadFile(`/metas/${importMetaId}/import/template`, `${fileName}-template.xlsx`),

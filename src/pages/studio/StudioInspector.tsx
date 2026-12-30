@@ -1,10 +1,13 @@
+import { useServiceOperations } from '../metas/useServiceOperations';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { CodeEditor } from '@/components/CodeEditor';
 import { ArrowRight, LinkExternal01, Plus } from '@untitledui/icons';
 import { ComboField } from '../../components/ComboField';
 import { AutonumberEditor } from '../metas/AutonumberEditor';
-import { FormulaInput, GroupInput, GROUP_TYPES, NOT_CALCULATED, renderTypeChoices } from '../metas/MetaParamsPanel';
+import { isMultiselect } from '../../render/definitions';
+import { FieldRulesEditor, LineFillEditor } from '../metas/FieldRulesEditor';
+import { FormulaInput, GroupInput, LAYOUT_HINT, MULTISELECT_HINT, GROUP_TYPES, NOT_CALCULATED, renderTypeChoices } from '../metas/MetaParamsPanel';
 import type { ActionKind } from '../../lib/metaApi';
 import { cx } from '@/utils/cx';
 import { MetaLookupField } from '../metas/MetaLookupField';
@@ -17,7 +20,8 @@ import { Toggle } from '@/components/base/toggle/toggle';
 import { MENU_ICONS } from '../../render/AppView';
 import { IconPicker } from '../../components/IconPicker';
 import { HEIGHTS, WIDTHS } from '../../render/DashboardView';
-import { buttonValues, isGridLike, linkedType, type ActionNode, type ActionValues, type ParamNode, type ParamValues, type ScreenMeta, type StudioMode } from './tree';
+import { isLayout, LAYOUTS } from '../../lib/metaApi';
+import { buttonValues, isGridLike, linkedType, type ActionNode, type ActionValues, type ParamNode, type ParamValues, type ScreenMeta, type StudioMode, LAYOUT_NAMES, layoutKind } from './tree';
 import { t } from '@/i18n';
 import { BUTTON_WHEN_TIP } from '../../render/actionWhen';
 import { ACTION_CLASSES } from '../../render/actionClass';
@@ -25,7 +29,7 @@ import { ACTION_CLASSES } from '../../render/actionClass';
 const WIDTH_NAMES: Record<number, string> = { 3: 'Quarter', 4: 'Third', 6: 'Half', 8: 'Two thirds', 9: 'Three quarters', 12: 'Full width' };
 const HEIGHT_NAMES: Record<number, string> = { 1: 'Short', 2: 'Medium', 3: 'Tall' };
 
-const DATA_TYPES =['string', 'text', 'integer', 'decimal', 'boolean', 'date', 'datetime', 'time', 'map', 'json', 'detail', 'subgrid', 'signature', 'singlefile', 'multifile', 'document', 'button'];
+const DATA_TYPES =['string', 'text', 'integer', 'decimal', 'boolean', 'date', 'datetime', 'time', 'map', 'json', 'detail', 'subgrid', 'signature', 'singlefile', 'multifile', 'connector', 'document', 'button'];
 
 /**
  * A meta something can point at: a saved one (value: its id) or a screen made in this
@@ -258,10 +262,29 @@ export function ParamInspector({
     ) : null;
   const kind = { app: t('Menu item'), tabs: t('Tab'), datagrid: t('Column'), map: t('Field'), calendar: t('Field'), gantt: t('Field'), form: t('Field'), page: t('Widget'), dashboard: t('Chart') }[mode];
 
+  // A section, tabs…: only its name, what it draws and whether it shows.
+  if (isLayout(v)) {
+    return (
+      <Section title={t('Layout')}>
+        <Input label={t('Label')} size="sm" value={v.label_name ?? ''} onChange={(label_name) => onChange({ label_name: label_name || null })} />
+        {mode === 'form' && <TextArea label={t('Description')} tooltip={t('Forms show it on hover, on a help icon by the label.')} rows={2} value={v.description ?? ''} onChange={(description) => onChange({ description: description || null })} />}
+        <NativeSelect
+          label={t('Shown as')}
+          labelTooltip={t(LAYOUT_HINT)}
+          value={layoutKind(v)}
+          onChange={(e) => onChange({ render_type: e.target.value })}
+          options={LAYOUTS.map((k) => ({ value: k, label: t(LAYOUT_NAMES[k]) }))}
+        />
+        <Toggle end label={t('Shown')} isSelected={v.is_show !== false} onChange={(is_show) => onChange({ is_show })} />
+      </Section>
+    );
+  }
+
   return (
     <>
       <Section title={kind}>
         <Input label={t('Label')} size="sm" value={v.label_name ?? ''} onChange={(label_name) => onChange({ label_name: label_name || null })} />
+        {mode === 'form' && <TextArea label={t('Description')} tooltip={t('Forms show it on hover, on a help icon by the label.')} rows={2} value={v.description ?? ''} onChange={(description) => onChange({ description: description || null })} />}
         <Input
           label={field ? t('Field name') : t('Code')}
           size="sm"
@@ -287,18 +310,31 @@ export function ParamInspector({
         <Section title={t('Data')}>
           <NativeSelect
             label={t('Data type')}
-            value={String(v.data_type ?? 'string')}
-            onChange={(e) => onChange({ data_type: e.target.value })}
-            options={(DATA_TYPES.includes(String(v.data_type)) ? DATA_TYPES : [String(v.data_type), ...DATA_TYPES]).map((d) => ({ value: d, label: d }))}
+            value={isMultiselect(v) ? 'detail:multiselect' : String(v.data_type ?? 'string')}
+            onChange={(e) => {
+              const [data_type, render_type] = e.target.value.split(':');
+              onChange({ data_type, ...(render_type || isMultiselect(v) ? { render_type: render_type ?? null } : {}) });
+            }}
+            hint={isMultiselect(v) ? t(MULTISELECT_HINT) : undefined}
+            options={[
+              ...(DATA_TYPES.includes(String(v.data_type)) ? DATA_TYPES : [String(v.data_type), ...DATA_TYPES]).map((d) => ({ value: d, label: d })),
+              ...(mode === 'form' || isMultiselect(v) ? [{ value: 'detail:multiselect', label: t('multiselect') }] : []),
+            ]}
           />
           {(v.data_type === 'detail' || v.data_type === 'subgrid') && (
             <>
-              {pick(v.data_type === 'detail' ? t('Line form') : t('Grid it shows'), v.data_type === 'detail' ? ['form'] : ['datagrid'])}
+              {pick(v.data_type === 'detail' ? t('Line form') : t('Grid it shows'), v.data_type === 'detail' ? ['form', 'model'] : ['datagrid'])}
               <OpenScreen onOpen={onOpen} name={refName} />
               {create}
             </>
           )}
-          {!['detail', 'subgrid', 'boolean'].includes(String(v.data_type)) && (
+          {v.data_type === 'connector' && (
+            <>
+              {pick(t('Connects to'), ['datagrid', 'model'], t('The meta whose records this field connects.'))}
+              <OpenScreen onOpen={onOpen} name={refName} />
+            </>
+          )}
+          {!['detail', 'subgrid', 'boolean', 'connector'].includes(String(v.data_type)) && (
             <Toggle end
               label={t('Lookup (picks a record)')}
               isSelected={!!v.is_select}
@@ -310,12 +346,12 @@ export function ParamInspector({
           )}
           {v.is_select && (
             <>
-              {pick(t('Looks up'), ['datagrid', 'query'], t('The grid whose records are picked from.'))}
+              {pick(t('Looks up'), ['datagrid', 'model', 'query'], t('The grid whose records are picked from.'))}
               <OpenScreen onOpen={onOpen} name={refName} />
               {create}
             </>
           )}
-          {!v.is_select && !['detail', 'subgrid', 'boolean'].includes(String(v.data_type)) && (
+          {!v.is_select && !['detail', 'subgrid', 'boolean', 'connector'].includes(String(v.data_type)) && (
             <TextArea
               label={t('Options list')}
               rows={3}
@@ -436,6 +472,33 @@ export function ParamInspector({
         </Section>
       )}
 
+      {mode === 'form' && (
+        <Section title={t('Criteria')}>
+          <FieldRulesEditor
+            key={node.key}
+            json={json}
+            param={{ data_type: v.data_type ?? 'string', is_select: !!v.is_select, ref_meta_id: v.ref_meta_id ?? null }}
+            metaId={Number(self) || null}
+            fields={(siblings ?? []).filter((p) => p.field_path !== v.field_path)}
+            onChange={setJson}
+          />
+        </Section>
+      )}
+
+      {mode === 'form' && v.data_type === 'detail' && !isMultiselect(v) && (
+        <Section title={t('Fill lines')}>
+          <LineFillEditor
+            key={node.key}
+            json={json}
+            lineFormId={v.ref_meta_id ?? null}
+            metaId={Number(self) || null}
+            fields={(siblings ?? []).filter((p) => p.field_path !== v.field_path)}
+            metas={targets.filter((o) => ['datagrid', 'model'].includes(o.type) && Number(o.value) > 0).map((o) => ({ value: o.value, name: o.label, type: o.type }))}
+            onChange={setJson}
+          />
+        </Section>
+      )}
+
       {mode === 'form' && calculable && (
         <Section title={t('Calculated')}>
           <FormulaInput value={v.expression_string ?? ''} onChange={(expression_string) => onChange({ expression_string: expression_string || null })} />
@@ -487,9 +550,11 @@ const KINDS: { value: ActionKind; label: string }[] = [
   { value: 'import', label: 'Import' },
   { value: 'stage_query', label: 'Stage query' },
   { value: 'consolidate', label: 'Consolidate' },
+  { value: 'service', label: 'Service' },
+  { value: 'connector', label: 'Connect' },
 ];
 const ICONS = ['', 'plus', 'edit', 'trash', 'copy', 'eye', 'check', 'file', 'upload'];
-const targetType = (kind: ActionKind) => (kind === 'import' ? 'excel_import' : kind === 'stage_query' ? 'stage_query' : 'form');
+const targetType = (kind: ActionKind) => (kind === 'import' ? 'excel_import' : kind === 'stage_query' ? 'stage_query' : kind === 'connector' ? 'datagrid' : 'form');
 
 /** A datagrid's button: what it does and the form it opens (backend: meta_actions). */
 /** A form field's width: as its type needs (auto), a quarter or half of the row, or the whole row. In lines, its column's width. */
@@ -670,11 +735,19 @@ export function ActionInspector({
     onChange({ json_config: Object.keys(json_config).length ? json_config : null });
   };
 
+  // json_config.service: what a service button does.
+  const services = useServiceOperations(v.action === 'service');
+  const service = typeof v.json_config?.service === 'string' ? v.json_config.service : '';
+  const setService = (next: string) => {
+    const needsRow = services.find((s) => s.key === next)?.needs_row;
+    onChange({ json_config: { ...v.json_config, service: next }, ...(needsRow !== undefined && { needs_row: needsRow }) });
+  };
+
   function setKind(action: ActionKind) {
     const usual = KINDS.find((k) => k.value === v.action)?.label;
     const label = !v.label || v.label === t(usual ?? '') ? t(KINDS.find((k) => k.value === action)!.label) : v.label;
     const { form_meta_id: _form, ...next } = buttonValues(action, label);
-    onChange({ ...next, icon_cls: v.icon_cls, get_meta_id: action === 'import' ? null : v.get_meta_id });
+    onChange({ ...next, icon_cls: v.icon_cls, get_meta_id: action === 'import' || action === 'service' || action === 'connector' ? null : v.get_meta_id });
     // A form, an import and a stage query are different kinds of meta.
     if (targetType(action) !== type) onForm('');
   }
@@ -691,20 +764,23 @@ export function ActionInspector({
 
       <Section title={t('Connected to')}>
         <TargetPicker
-          label={type === 'excel_import' ? t('Excel import') : type === 'stage_query' ? t('Stage query') : t('Form')}
+          label={type === 'excel_import' ? t('Excel import') : type === 'stage_query' ? t('Stage query') : type === 'datagrid' ? t('Connects to') : t('Form')}
           targets={targets}
-          types={[type]}
+          types={type === 'stage_query' ? [type] : [type, 'model']}
           value={form}
           onChange={onForm}
           warning={!form ? t('Needed before Save.') : undefined}
-          hint={v.action === 'delete' ? t('The row is removed from this form’s table.') : t('The form this button opens.')}
+          hint={v.action === 'delete' ? t('The row is removed from this form’s table.') : v.action === 'service' ? t('The form of the table the row is in.') : v.action === 'connector' ? t('Its records are connected to the picked row.') : t('The form this button opens.')}
         />
         {type === 'form' && <OpenScreen onOpen={onOpen} name={formName} />}
-        {v.action !== 'delete' && v.action !== 'import' && (
+        {v.action === 'service' && (
+          <NativeSelect label={t('What it does')} value={service} onChange={(e) => setService(e.target.value)} options={[{ label: t('Choose…'), value: '' }, ...services.map((s) => ({ label: s.label, value: s.key }))]} />
+        )}
+        {!['delete', 'import', 'service', 'connector'].includes(v.action) && (
           <TargetPicker
             label={t('Get (opens with)')}
             targets={targets}
-            types={['get']}
+            types={['get', 'model']}
             value={v.get_meta_id ? String(v.get_meta_id) : ''}
             onChange={(g) => onChange({ get_meta_id: g && !g.startsWith('k:') ? Number(g) : null })}
             hint={t('Decides the values the form opens with.')}
@@ -713,7 +789,7 @@ export function ActionInspector({
       </Section>
 
       <Section title={t('Placement')}>
-        <Toggle end label={t('Needs a picked row')} isSelected={v.needs_row} onChange={(needs_row) => onChange({ needs_row })} />
+        <Toggle end label={t('Needs a picked row')} isSelected={v.needs_row} isDisabled={v.action === 'connector'} onChange={(needs_row) => onChange({ needs_row })} />
         <Toggle end label={t('Show in the toolbar')} isSelected={v.show_in_toolbar} onChange={(show_in_toolbar) => onChange({ show_in_toolbar })} />
         <Toggle end label={t('Show on each row')} isSelected={v.show_in_row} onChange={(show_in_row) => onChange({ show_in_row })} />
         {(v.needs_row || v.action === 'consolidate') && (
@@ -729,7 +805,7 @@ export function ActionInspector({
             hint={t('Empty: every row.')}
           />
         )}
-        {type === 'form' && v.action !== 'delete' && (
+        {type === 'form' && v.action !== 'delete' && v.action !== 'service' && (
           <NativeSelect
             label={t('Opens in')}
             value={openIn}

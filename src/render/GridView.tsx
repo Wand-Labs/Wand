@@ -29,17 +29,20 @@ import {
   FlipBackward,
   GitBranch01,
   Plus,
+  Printer,
   SearchLg,
   Send01,
   Trash01,
   Upload01,
   Zap,
   GitMerge,
+  Link01,
   ArrowDownLeft,
   Calculator,
   CheckDone01,
   ClipboardCheck,
   Database01,
+  Dataflow03,
   FileMinus02,
   FileX02,
   PackagePlus,
@@ -60,13 +63,14 @@ import { actionFits } from "./actionWhen";
 import { useUserVars } from "./useUserVars";
 import type { Ability } from "../lib/accessApi";
 import { ApiError } from "../lib/api";
-import { dataApi, type DataRow, type Page } from "../lib/dataApi";
+import { dataApi, type DataRow, type Page, type PivotLayout } from "../lib/dataApi";
 import { gridPagingOf, type MetaAction, type MetaParam } from "../lib/metaApi";
 import { Alert, IconAction } from "../components/ui";
 import { useFillHeight } from "./useFillHeight";
 import { ColumnResizer, gridWidthsKey, readColumnWidths, saveColumnWidths } from "./columnWidths";
 import { ContextMenu, pointOf, type MenuEntry, type MenuPoint } from "../components/ContextMenu";
 import { ConfirmDialog, Drawer, Modal } from "../components/Modal";
+import { ServiceDialog } from "./ServiceDialog";
 import { ShareRecord } from "../components/messenger/ShareRecord";
 import type { SharedRecord } from "../lib/chatApi";
 import { FILE_TYPES } from "../lib/contentApi";
@@ -88,13 +92,24 @@ import { morphFrom } from "@/lib/morph";
 import { FormView, type Consolidating } from "./FormView";
 import { GridFilters, type Filters } from "./GridFilters";
 import { FilterIcon, type FilterIconHandle } from "../components/animated-icons/FilterIcon";
+import { ChartCard } from "./DashboardView";
+import { ChartControls } from "./charts/ChartControls";
+import { OwnViews } from "./OwnViews";
+import { readPickedView, savedViewApi, savePickedView, type SavedView, type SavedViewConfig } from "../lib/savedViewApi";
+import type { ChartConfig } from "../lib/chartApi";
+import { PivotView, pivotParams } from "./PivotView";
+import { ConnectDialog } from "./ConnectDialog";
+import { PrintDialog, printsRecords } from "./PrintDialog";
+import { useFormScope } from "./tabValues";
 import { GridSidebar, readFiltersFolded, saveFiltersFolded } from "./GridSidebar";
 import { ImportView } from "./ImportView";
 import {
   detailParams,
   isNestedSubgrid,
+  isMultiselect,
   isOneToOne,
   primaryKey,
+  isModelWorkspace,
   subgridParams,
   title,
   useActions,
@@ -105,7 +120,7 @@ import {
 } from "./definitions";
 import { ROW_HEIGHTS, rowHeightOf } from "./rowHeight";
 import { cellStyle, rowStyle, styleRulesOf } from "./cellStyles";
-import { drilldownOf, drillParams, useDrilldown } from "./drilldown";
+import { RECORD_CHANGED, drilldownOf, drillParams, useDrilldown, type Drilldown } from "./drilldown";
 import { StageQueryView } from "./StageQueryView";
 import { useGridShortcuts } from "./gridShortcuts";
 import { StatusBadge, StatusDialog } from "./StatusDialog";
@@ -157,12 +172,14 @@ const kindIcons: Record<MetaAction["action"], FC<{ className?: string }>> = {
   import: Upload01,
   stage_query: Zap,
   consolidate: GitMerge,
+  service: Link01,
+  connector: Dataflow03,
 };
 export const iconOf = (a: MetaAction) =>
   (a.icon_cls && actionIcons[a.icon_cls]) || kindIcons[a.action];
 
 /** The column a workflow adds to its grid when the grid doesn't list status_id itself. */
-const statusColumn = {
+export const statusColumn = {
   id: -1,
   field_path: "status_id",
   param_name: "status_id",
@@ -531,7 +548,7 @@ export type Running = {
 
 /** What the user must be allowed to do with an action's form to see the button. */
 // Running a stage query needs edit access to it, as the run endpoint does.
-export const abilityOf: Record<MetaAction["action"], Ability> = {
+const abilityOf: Record<MetaAction["action"], Ability> = {
   add: "create",
   custom: "create",
   edit: "edit",
@@ -539,7 +556,13 @@ export const abilityOf: Record<MetaAction["action"], Ability> = {
   import: "create",
   stage_query: "edit",
   consolidate: "create",
+  service: "edit",
+  connector: "view",
 };
+
+/** Whether this person may use a button. Connecting changes the grid's own row, so it takes editing the grid too. */
+export const mayUse = (a: MetaAction, can: (metaId: number | null | undefined, ability: Ability) => boolean) =>
+  can(a.form_meta_id, abilityOf[a.action]) && (a.action !== "connector" || can(a.grid_meta_id, "edit"));
 
 /**
  * Lets the search go when anything outside its field is pressed, even a spot that keeps focus
@@ -563,8 +586,8 @@ function blurOnOutsidePress(input: HTMLInputElement) {
  * never the whole grid; the grid hears about it on Enter, or at once when the box is emptied.
  * Focused (or holding text) it widens, pushing the Filters button along, whose sliders move.
  */
-function GridSearch({ label, onSearch, onMoveIcons }: { label: string; onSearch: (text: string) => void; onMoveIcons: (on: boolean) => void }) {
-  const [query, setQuery] = useState("");
+function GridSearch({ label, initial, onSearch, onMoveIcons }: { label: string; initial: string; onSearch: (text: string) => void; onMoveIcons: (on: boolean) => void }) {
+  const [query, setQuery] = useState(initial);
   return (
     <Input
       aria-label={label}
@@ -618,6 +641,9 @@ export function GridView({
   label,
   fill,
   bare = false,
+  views = [],
+  onView,
+  chart = false,
 }: {
   def: MetaDef;
   fixed?: Filters;
@@ -628,9 +654,26 @@ export function GridView({
   fill?: boolean;
   /** Only the rows, no toolbar and no pager (a subgrid). The pager still shows when there is more than one page. */
   bare?: boolean;
+  /** Other screens for its records, offered in the view switch; onView hears one picked (see ModelView). */
+  views?: { id: string; label: string }[];
+  onView?: (view: string) => void;
+  /** Shows the model's chart in place of the rows (ModelView keeps which view is picked). */
+  chart?: boolean;
 }) {
   const { meta, params } = def;
   const workflow = useGridWorkflow(meta);
+  const { can, user } = useAuth();
+  // The views people kept of this grid, and the one that is open (OwnViews); null: on their way.
+  const ownViews = !bare && !!user;
+  const [savedViews, setSavedViews] = useState<SavedView[] | null>(null);
+  // The one opened last opens again, but not over what a tab, a link or a parent record starts it with.
+  const [savedId, setSavedId] = useState(() => (ownViews && !fixed && !initialFilters ? readPickedView(meta.id) : null));
+  // Goes up as a view opens: what keeps its own state starts again from it.
+  const [viewRound, setViewRound] = useState(0);
+  const [pivotLayout, setPivotLayout] = useState<PivotLayout | null>(null);
+  const [ownChart, setOwnChart] = useState<ChartConfig | null>(null);
+  // This browser keeps how the grid looks without a view; a view is kept by saving it.
+  const keepsLook = savedId === null;
   // The widgets this grid can show its rows as (besides the table), and which one this person picked.
   const [widgetViews, setWidgetViews] = useState<GridWidgetView[]>([]);
   const [viewKey, setViewKey] = useState(() => readGridView(meta.id));
@@ -641,10 +684,21 @@ export function GridView({
       live = false;
     };
   }, [meta.id]);
-  const widgetView = widgetViews.find((v) => String(v.id) === viewKey) ?? null;
+  const widgetView = chart ? null : (widgetViews.find((v) => String(v.id) === viewKey) ?? null);
+  // Any grid's records can be pivoted, except a bare one's, which has no toolbar to switch from.
+  const pivots = !bare && pivotParams(visibleParams(params)).length > 0;
+  const pivotView = pivots && !chart && viewKey === "pivot";
+  // Neither has rows to page through.
+  const noRows = pivotView || chart;
+  const [printing, setPrinting] = useState<DataRow | null>(null);
   const pickView = (next: string) => {
     setViewKey(next);
     saveGridView(meta.id, next);
+    // Calendars, timelines and maps are screens of their own, outside the views people make of the grid.
+    if (next !== "chart" && views.some((v) => v.id === next)) savePickedView(meta.id, null);
+    // A pivot or chart has no rows to pick, so the row buttons must not act on one picked before.
+    if (next === "pivot" || next === "chart") setSelected(null);
+    onView?.(next);
   };
   // The column order this person dragged to, by field; columns it doesn't name keep to the end.
   const [order, setOrder] = useState(() => readColumnOrder(meta.id));
@@ -695,7 +749,9 @@ export function GridView({
       ),
     [params, fixed, scope],
   );
-  const subgrids = useMemo(() => subgridParams(params), [params]);
+  // A model's are its workspace's sections instead (WorkspaceView).
+  const workspace = isModelWorkspace(def);
+  const subgrids = useMemo(() => (workspace ? [] : subgridParams(params)), [params, workspace]);
   const below = useMemo(
     () => subgrids.filter((s) => !isNestedSubgrid(s)),
     [subgrids],
@@ -714,6 +770,7 @@ export function GridView({
     setHidden([]);
     setPinned(null);
     setSort(undefined);
+    if (!keepsLook) return;
     saveColumnOrder(meta.id, []);
     saveColumnWidths(gridWidthsKey(meta.id), {});
     saveHiddenColumns(meta.id, []);
@@ -733,32 +790,32 @@ export function GridView({
     let k = 0;
     const full = listColumns.map((c) => (fields.includes(c.field_path) ? fields[k++] : c.field_path));
     setOrder(full);
-    saveColumnOrder(meta.id, full);
+    if (keepsLook) saveColumnOrder(meta.id, full);
     if (pinned) {
       const next = full.filter((f) => pinned.includes(f));
       setPinned(next);
-      savePinnedColumns(meta.id, next);
+      if (keepsLook) savePinnedColumns(meta.id, next);
     }
   };
   /** Freezes a column (it goes last among the frozen ones) or lets it go; starts from the builder's frozen columns. */
   const freezeColumn = (field: string, on: boolean) => {
     const next = on ? [...frozenFields.filter((f) => f !== field), field] : frozenFields.filter((f) => f !== field);
     setPinned(next);
-    savePinnedColumns(meta.id, next);
+    if (keepsLook) savePinnedColumns(meta.id, next);
   };
   const showColumn = (field: string, on: boolean) => {
     const next = on ? hidden.filter((f) => f !== field) : [...hidden, field];
     setHidden(next);
-    saveHiddenColumns(meta.id, next);
+    if (keepsLook) saveHiddenColumns(meta.id, next);
   };
   const resizerFor = (c: MetaParam) => (
     <ColumnResizer
       onResize={(w) => setDragged((d) => ({ ...d, [c.field_path]: w }))}
-      onDone={(w) => saveColumnWidths(gridWidthsKey(meta.id), { ...dragged, [c.field_path]: w })}
+      onDone={(w) => keepsLook && saveColumnWidths(gridWidthsKey(meta.id), { ...dragged, [c.field_path]: w })}
       onReset={() => {
         const { [c.field_path]: _, ...rest } = dragged;
         setDragged(rest);
-        saveColumnWidths(gridWidthsKey(meta.id), rest);
+        if (keepsLook) saveColumnWidths(gridWidthsKey(meta.id), rest);
       }}
     />
   );
@@ -803,10 +860,9 @@ export function GridView({
     [fixedWidth, fillHeight],
   );
   const key = primaryKey(params);
-  const { can, user } = useAuth();
   const toolbar = useMemo(
     () =>
-      (actions ?? []).filter((a) => can(a.form_meta_id, abilityOf[a.action])),
+      (actions ?? []).filter((a) => mayUse(a, can)),
     [actions, can],
   );
   const rowActions = toolbar.filter((a) => a.show_in_row);
@@ -828,7 +884,10 @@ export function GridView({
   const editActionFor = (row: DataRow) => toolbar.find((a) => a.action === "edit" && fits(a, row));
   // A drilldown on the grid opens from each row's button; one on a column, from its values.
   const drill = useDrilldown();
-  const rowDrill = drill ? drilldownOf(meta.json_config) : null;
+  // A model with linked metas opens the record's workspace, unless it has a drilldown of its own.
+  const rowDrill: Drilldown | null = drill
+    ? drilldownOf(meta.json_config) ?? (workspace ? { meta_id: meta.id, params: { id: key }, open_in: "page" } : null)
+    : null;
   // The column of row buttons (Open, and actions with show_in_row) shows only when the grid turns it on
   // (json_config.row_actions); the same actions stay in the row's right-click menu, and a double click still opens it.
   const showRowActions = meta.json_config?.row_actions === true && (rowActions.length > 0 || !!rowDrill);
@@ -880,11 +939,66 @@ export function GridView({
   });
   const setSort = (next: SortDescriptor | undefined) => {
     setSortState(next);
-    saveGridSort(meta.id, next);
+    if (keepsLook) saveGridSort(meta.id, next);
   };
+  const look: SavedViewConfig = {
+    view: chart ? "chart" : pivotView ? "pivot" : widgetView ? viewKey : "table",
+    search,
+    filters,
+    sort: sort?.column ? { column: String(sort.column), direction: sort.direction ?? "ascending" } : null,
+    order,
+    hidden,
+    pinned,
+    widths: dragged,
+    pivot: pivotView ? pivotLayout : null,
+    chart: chart ? ownChart : null,
+  };
+  /** Opens a view, or (null) the grid as this browser keeps it. */
+  const openView = (view: SavedView | null) => {
+    const c = view?.config;
+    setSavedId(view?.id ?? null);
+    savePickedView(meta.id, view?.id ?? null);
+    setViewRound((n) => n + 1);
+    setSearch(c?.search ?? "");
+    setFilters(c ? Object.fromEntries(Object.entries(c.filters ?? {}).filter(([f]) => filterParams.some((p) => p.field_path === f))) : (initialFilters ?? {}));
+    const sorted = c ? (c.sort ?? undefined) : readGridSort(meta.id);
+    setSortState(sorted && params.some((p) => p.field_path === sorted.column) ? sorted : undefined);
+    setOrder(c ? (c.order ?? []) : readColumnOrder(meta.id));
+    setHidden(c ? (c.hidden ?? []) : readHiddenColumns(meta.id));
+    setPinned(c ? (c.pinned ?? null) : readPinnedColumns(meta.id));
+    setDragged(c ? { ...c.widths } : readColumnWidths(gridWidthsKey(meta.id)));
+    setPivotLayout(c?.pivot ?? null);
+    setOwnChart(c?.chart ?? null);
+    if (c) pickView(c.view);
+  };
+  useEffect(() => {
+    if (!ownViews) return;
+    let live = true;
+    savedViewApi.list(meta.id).then(
+      (list) => {
+        if (!live) return;
+        setSavedViews(list);
+        const last = list.find((v) => v.id === savedId);
+        if (last) openView(last);
+        else setSavedId(null);
+      },
+      () => live && setSavedId(null),
+    );
+    return () => {
+      live = false;
+    };
+  }, [meta.id, ownViews]);
+  // The view to open isn't here yet: the records wait for its filters.
+  const awaitsView = savedId !== null && savedViews === null;
   const [result, setResult] = useState<Page<DataRow> | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [reload, setReload] = useState(0);
+  // A record changed in its workspace, which covers this grid: the rows are read again.
+  useEffect(() => {
+    const again = (e: Event) => (e as CustomEvent<number>).detail === meta.id && setReload((n) => n + 1);
+    window.addEventListener(RECORD_CHANGED, again);
+    return () => window.removeEventListener(RECORD_CHANGED, again);
+  }, [meta.id]);
   // Refreshed by hand: once its records are back, the rows dip and come back, so the reload shows
   // even when it is quick and nothing changed.
   const refreshedByHand = useRef(false);
@@ -962,6 +1076,7 @@ export function GridView({
   useEffect(() => setPage(1), [search, perPage, filterKey, fixedKey]);
 
   useEffect(() => {
+    if (awaitsView) return;
     let live = true;
     setFetching(true);
     dataApi
@@ -1002,7 +1117,7 @@ export function GridView({
       live = false;
     };
     // filters and fixed are compared by value.
-  }, [meta.id, page, perPage, search, filterKey, fixedKey, sort, reload, key, tree]);
+  }, [meta.id, page, perPage, search, filterKey, fixedKey, sort, reload, key, tree, awaitsView]);
 
   // The records under each opened one that aren't loaded yet (all again after the top level reloads).
   // Each is asked for once: opening another row meanwhile doesn't drop and re-ask one on its way;
@@ -1115,6 +1230,7 @@ export function GridView({
   // and written onto the header cells as min-width, never as state: forgetting them when the menu
   // folds or the window resizes then costs no render of the grid.
   const held = useRef<Record<string, number>>({});
+  const heldFor = useRef("");
   const columnsNow = useRef(columns);
   columnsNow.current = columns;
   const widthOfNow = useRef(widthOf);
@@ -1146,6 +1262,14 @@ export function GridView({
   useLayoutEffect(() => {
     const head = cardRef.current?.querySelector("thead");
     if (!result || !head) return applyHeld();
+    // A column that came or went (a workflow's status loads after the rows) shares the width anew.
+    // Read off the header, which is drawn a moment after `columns` changes.
+    const keys = Array.from(head.querySelectorAll<HTMLElement>("th[data-key]"), (th) => th.dataset.key).sort().join();
+    if (keys !== heldFor.current) {
+      heldFor.current = keys;
+      held.current = {};
+      applyHeld();
+    }
     for (const c of columns) {
       if (widthOf(c)) continue;
       const th = head.querySelector<HTMLElement>(`th[data-key="${CSS.escape(c.field_path)}"]`);
@@ -1297,6 +1421,7 @@ export function GridView({
         ? [{ key: "drill", label: rowDrill.label || t("Open"), icon: ArrowUpRight, onSelect: () => drill!({ metaId: rowDrill.meta_id, params: drillParams(rowDrill, row), open: rowDrill.open_in, label: rowName(row) || title(meta) }) }]
         : []),
       ...usable.filter((a) => a.action !== "delete").map(entry),
+      ...((row || more) && printsRecords(meta) ? [{ key: "print", label: t("Print"), icon: Printer, disabled: !row, onSelect: () => row && setPrinting(row) }] : []),
       ...((row || more) && workflow ? [{ key: "status", label: t("Change status"), icon: GitBranch01, disabled: !row, onSelect: () => row && setChangingStatus(row) }] : []),
       { key: "s1", separator: true as const },
       ...(row && column && value != null && value !== ""
@@ -1336,7 +1461,7 @@ export function GridView({
       record_id: id,
       title: `${title(meta)} · ${name}`.slice(0, 200),
       fields: columns
-        .filter((c) => c !== nameColumn && ![...FILE_TYPES, "signature", "json", "document"].includes(c.data_type))
+        .filter((c) => c !== nameColumn && ![...FILE_TYPES, "signature", "json", "document", "connector"].includes(c.data_type))
         .slice(0, 6)
         .map((c) => ({ label: (c.label_name || c.param_name).slice(0, 100), value: shown(c).slice(0, 500) })),
     };
@@ -1517,11 +1642,11 @@ export function GridView({
   // The Table | widget view switch: in the toolbar, or (the page's main grid) level with the page's breadcrumb.
   const pageTools = usePageTools();
   const toolsAbove = fill && pageTools ? pageTools : null;
-  const viewSwitch = widgetViews.length > 0 && (
+  const viewSwitch = (chart ? views.length > 0 : pivots || widgetViews.length > 0 || views.length > 0) && (
     <SlidingButtonGroup
       aria-label={t("View")}
-      value={widgetView ? String(widgetView.id) : "table"}
-      options={[{ id: "table", label: t("Table") }, ...widgetViews.map((v) => ({ id: String(v.id), label: v.widget.name }))]}
+      value={chart ? "chart" : pivotView ? "pivot" : widgetView ? String(widgetView.id) : "table"}
+      options={[{ id: "table", label: t("Table") }, ...widgetViews.map((v) => ({ id: String(v.id), label: v.widget.name })), ...(pivots ? [{ id: "pivot", label: t("Pivot") }] : []), ...views.map((v) => ({ id: v.id, label: t(v.label) }))]}
       onChange={pickView}
     />
   );
@@ -1529,7 +1654,7 @@ export function GridView({
     searchable || sidebarLayout || filterParams.length > 0 ? (
       <>
         {searchable && (
-          <GridSearch label={t('Search {name}', { name: title(meta) })} onSearch={setSearch} onMoveIcons={moveFilterIcons} />
+          <GridSearch key={viewRound} initial={search} label={t('Search {name}', { name: title(meta) })} onSearch={setSearch} onMoveIcons={moveFilterIcons} />
         )}
         {/* The filter sidebar shows and hides from here, right after the search, open or folded. */}
         {sidebarLayout &&
@@ -1624,6 +1749,20 @@ export function GridView({
                 <div className="flex flex-wrap gap-2">
                   {/* The table, or the rows drawn as one of the grid's widgets (above, beside the breadcrumb, on a page's main grid). */}
                   {!toolsAbove && viewSwitch}
+                  {savedViews && (
+                    <OwnViews
+                      metaId={meta.id}
+                      views={savedViews}
+                      picked={savedViews.find((v) => v.id === savedId)}
+                      current={look}
+                      onPick={(view, keep) => {
+                        if (!view || !keep) return openView(view);
+                        setSavedId(view.id);
+                        savePickedView(meta.id, view.id);
+                      }}
+                      onViews={setSavedViews}
+                    />
+                  )}
                   {toolbarButtons.map((a) => (
                     <Button
                       key={a.id}
@@ -1699,7 +1838,33 @@ export function GridView({
             />
           )}
 
-          {widgetView ? (
+          {awaitsView && noRows ? null : chart ? (
+            <>
+            <ChartControls metaId={meta.id} config={ownChart ?? ((meta.json_config?.view_chart as ChartConfig | null) ?? {})} onChange={setOwnChart} />
+            <ChartCard
+              metaId={meta.id}
+              title={label}
+              preview={ownChart ?? undefined}
+              records={{ search, filter: { ...filters, ...fixed }, scope }}
+              reload={reload}
+              height={fillHeight !== undefined ? undefined : 480}
+              className={fillHeight !== undefined ? "min-h-80 flex-1" : undefined}
+            />
+            </>
+          ) : pivotView ? (
+            <PivotView
+              key={`${viewRound}-${savedId ?? ""}`}
+              metaId={meta.id}
+              start={savedId === null ? null : pivotLayout}
+              onLayout={setPivotLayout}
+              columns={allColumns}
+              statuses={statuses}
+              query={{ search, filter: { ...filters, ...fixed }, scope }}
+              reload={reload}
+              label={label ?? title(meta)}
+              className={fillHeight !== undefined ? "min-h-0" : undefined}
+            />
+          ) : widgetView ? (
             <div
               aria-busy={fetching}
               className={cx("grid-scroll overflow-auto", fillHeight !== undefined && "min-h-0 flex-1", slow && result && "opacity-50")}
@@ -2048,7 +2213,7 @@ export function GridView({
           {/* Always shown, even on one page, so it doesn't jump away when a filter narrows the rows. Outside the card,
               like the toolbar: no line, lined up with the card's edges. A bare grid (a subgrid) shows it only when its
               rows don't fit one page, so none are left out of sight. */}
-          {result && (!bare || result.last_page > 1) && (
+          {result && !noRows && (!bare || result.last_page > 1) && (
             <PaginationCardMinimal
               className="grid-controls border-t-0 px-0 pt-3 pb-0 md:px-0"
               page={result.current_page}
@@ -2068,7 +2233,7 @@ export function GridView({
           )}
           {/* While the first page loads: the pager's shape under the skeleton rows (record count left; page,
               size and arrows right), so the rows don't jump when the real pager comes. */}
-          {!result && !error && !bare && (
+          {!result && !error && !bare && !noRows && (
             <div aria-hidden className="grid-controls flex items-center gap-2 pt-3">
               <div className="h-3 w-36 animate-pulse rounded bg-tertiary motion-reduce:animate-none" />
               <div className="ml-auto flex items-center gap-2">
@@ -2132,9 +2297,36 @@ export function GridView({
           />
         )}
 
+      {printing && <PrintDialog metaId={meta.id} recordId={String(printing[key])} name={rowName(printing)} onClose={() => setPrinting(null)} />}
+      {running?.action.action === "connector" && running.row && (
+        <ConnectDialog
+          action={running.action}
+          recordId={String(running.row[key])}
+          rowName={rowName(running.row)}
+          onClose={(saved) => {
+            setRunning(null);
+            if (saved) setReload((n) => n + 1);
+          }}
+        />
+      )}
+      {running && running.action.action === "service" && (
+        <ServiceDialog
+          action={running.action}
+          gridId={running.action.grid_meta_id}
+          recordId={running.action.needs_row && running.row ? String(running.row[key]) : null}
+          rowName={rowName(running.row)}
+          onClose={(ran) => {
+            setRunning(null);
+            if (ran) setReload((n) => n + 1);
+          }}
+        />
+      )}
+
       {running &&
         running.action.action !== "import" &&
         running.action.action !== "stage_query" &&
+        running.action.action !== "service" &&
+        running.action.action !== "connector" &&
         running.action.form_meta_id && (
           <ActionDialog
             running={running}
@@ -2253,7 +2445,7 @@ export function ActionDialog({
   consolidate?: Consolidating;
   onClose: () => void;
   /** next "new": the form stays open for another record. */
-  onSaved: (next?: "new") => void;
+  onSaved: (next: "new" | undefined, row: DataRow) => void;
   /** The grid's name: full screen goes in place of the grid, with a way back to it. */
   backTo?: string;
 }) {
@@ -2268,7 +2460,7 @@ export function ActionDialog({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the form turns out to be the journal's
   }, [journal]);
   const wide =
-    !!formDef && detailParams(formDef.params).some((d) => !isOneToOne(d));
+    !!formDef && detailParams(formDef.params).some((d) => !isOneToOne(d) && !isMultiselect(d));
   const { action } = running;
   const name =
     consolidate && consolidate.ids.length > 1
@@ -2277,6 +2469,7 @@ export function ActionDialog({
         ? `${action.label} · ${rowName}`
         : action.label;
   const openIn = openInOf(action);
+  const { fixed, starts } = useFormScope(scope);
   if (journal) return null;
   const form = (close: () => void) => (
     <FormView
@@ -2288,11 +2481,11 @@ export function ActionDialog({
           : undefined
       }
       consolidate={consolidate}
-      fixed={scope}
-      defaults={running.defaults}
+      fixed={fixed}
+      defaults={starts ? { ...starts, ...running.defaults } : running.defaults}
       embedded
       onCancel={close}
-      onSaved={(_, next) => onSaved(next)}
+      onSaved={(row, next) => onSaved(next, row)}
     />
   );
 

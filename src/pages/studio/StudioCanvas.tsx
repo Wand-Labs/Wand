@@ -1,16 +1,17 @@
 import { useEffect, useRef, useState, type DragEvent, type ReactNode } from 'react';
-import { ArrowRight, Calendar, CheckSquare, ChevronDown, Clock, Circle, MarkerPin01, Columns03, Edit01, EyeOff, FilterLines, Folder, Paperclip, PenTool01, Plus, SearchLg, Trash01, UploadCloud02, XClose, Zap } from '@untitledui/icons';
+import { Link01, ArrowRight, Calendar, CheckSquare, ChevronDown, Clock, Circle, MarkerPin01, Columns03, Edit01, EyeOff, FilterLines, Folder, Paperclip, PenTool01, Plus, SearchLg, Trash01, UploadCloud02, XClose, Zap } from '@untitledui/icons';
 import { cx } from '@/utils/cx';
 import { pointOf, type MenuPoint } from '../../components/ContextMenu';
 import { MENU_ICONS } from '../../render/AppView';
 import { ChartCard, DashboardGrid, cardHeight, spanClass } from '../../render/DashboardView';
 import { DrilldownHost } from '../../render/DrilldownHost';
 import { MetaView } from '../../render/MetaView';
-import { actionsOf, isContainer, nodeLabel, paramsOf, type ActionNode, type ParamNode, type StudioMode, type StudioNode } from './tree';
+import { isLayout } from '../../lib/metaApi';
+import { actionsOf, isContainer, LAYOUT_ICONS, LAYOUT_NAMES, layoutKind, nodeLabel, paramsOf, type ActionNode, type ParamNode, type StudioMode, type StudioNode } from './tree';
 import { t } from '@/i18n';
 import { formSpan, widthOf, type FieldWidth } from '../../render/fieldWidth';
 import { lineCellWidth } from '../../render/DetailLines';
-import { visibleParams } from '../../render/definitions';
+import { isMultiselect, visibleParams } from '../../render/definitions';
 import { metaApi, type MetaParam } from '../../lib/metaApi';
 
 export type DropWhere = 'before' | 'after' | 'into' | 'end';
@@ -553,11 +554,11 @@ const MIN_COLUMN = 60;
 /** What a form field's width is called while its edge is dragged. */
 const WIDTH_NAMES: Record<FieldWidth, string> = { small: 'Small', quarter: 'Quarter', half: 'Half', full: 'Full' };
 
-const WIDE = ['text', 'detail', 'subgrid', 'multifile', 'signature', 'document', 'map'];
+const WIDE = ['text', 'detail', 'subgrid', 'multifile', 'connector', 'signature', 'document', 'map'];
 
 /** A field's place in the form grid: its width (json_config.width), else the whole row when its type needs it. */
-function fieldSpan(v: { data_type?: string | null; json_config?: unknown }): string {
-  return formSpan(v, WIDE.includes(String(v.data_type)));
+function fieldSpan(v: { data_type?: string | null; render_type?: string | null; json_config?: unknown }): string {
+  return formSpan(v, WIDE.includes(String(v.data_type)) && !isMultiselect(v));
 }
 
 function FieldMock({ p, ctx }: { p: ParamNode; ctx: CanvasCtx }) {
@@ -584,12 +585,22 @@ function FieldMock({ p, ctx }: { p: ParamNode; ctx: CanvasCtx }) {
     case 'singlefile':
     case 'multifile':
       return <div className={cx(box, 'h-16 justify-center border-dashed')}><UploadCloud02 className="size-4" />{t('Drop files or browse')}</div>;
+    case 'connector':
+      return <div className={box}><Link01 className="size-4 text-fg-quaternary" />{ctx.targetName(p) ?? t('Search to connect…')}</div>;
     case 'button':
       return <div className="inline-flex items-center rounded-lg px-3 py-1.5 text-sm font-semibold text-secondary shadow-xs ring-1 ring-primary ring-inset">{v.label_name || v.param_name || t('Button')}</div>;
     case 'signature':
       return <div className={cx(box, 'h-20 justify-center')}><PenTool01 className="size-4" />{t('Sign here')}</div>;
     case 'detail':
     case 'subgrid':
+      if (isMultiselect(v)) {
+        return (
+          <div className={cx(box, 'justify-between')}>
+            <span className="truncate">{ctx.targetName(p) ?? t('Choose…')}</span>
+            <SearchLg className="size-4 text-fg-quaternary" />
+          </div>
+        );
+      }
       return (
         <div className="overflow-hidden rounded-lg ring-1 ring-secondary">
           <div className="flex items-center gap-2 bg-secondary px-3 py-2 text-xs font-semibold text-tertiary"><Columns03 className="size-4" />{ctx.targetName(p) ?? t('Pick the line form in Properties')}</div>
@@ -655,8 +666,10 @@ function LinesMock({ formId, foreignKey }: { formId: number; foreignKey?: unknow
 }
 
 /** A form's fields by layout group (json_config.group), groups in the order they first come; '' is the fields with none. No groups at all: one list, no heading (name null). */
-function fieldGroups<T extends { values: { json_config?: unknown } }>(fields: T[]): { name: string | null; fields: T[] }[] {
+function fieldGroups<T extends { key: string; values: { json_config?: unknown; data_type?: string | null } }>(fields: T[], apart: boolean): { name: string | null; fields: T[] }[] {
   const groupOf = (f: T) => {
+    // Under a form layout each section, tabs… is a tab or step of its own, named by its key.
+    if (apart && isLayout(f.values)) return `@${f.key}`;
     const g = (f.values.json_config as Record<string, unknown> | null | undefined)?.group;
     return typeof g === 'string' ? g.trim() : '';
   };
@@ -674,6 +687,8 @@ function fieldGroups<T extends { values: { json_config?: unknown } }>(fields: T[
   return out;
 }
 
+const COLUMN_GRID: Record<number, string> = { 0: '', 1: '', 2: 'grid-cols-2', 3: 'grid-cols-3', 4: 'grid-cols-4' };
+
 function FormCanvas({ ctx, nodes, title }: { ctx: CanvasCtx; nodes: StudioNode[]; title: string }) {
   // Groups folded away (sections), and the group shown (tabs, sidebar, wizard): the canvas's own, not saved.
   const [folded, setFolded] = useState<Set<string>>(() => new Set());
@@ -685,12 +700,17 @@ function FormCanvas({ ctx, nodes, title }: { ctx: CanvasCtx; nodes: StudioNode[]
       else next.add(name);
       return next;
     });
-  const groups = fieldGroups(paramsOf(nodes));
   const layout = ctx.formLayout ?? '';
+  const groups = fieldGroups(paramsOf(nodes), !!layout);
+  /** The section, tabs… a group stands for, when it is one. */
+  const laidOut = (name: string | null) => (name?.startsWith('@') ? nodes.find((n) => `@${n.key}` === name) : undefined);
   const named = groups[0]?.name !== null;
   const one = layout === 'tabs' || layout === 'sidebar' || layout === 'wizard';
   const at = Math.min(shownAt, groups.length - 1);
-  const groupName = (name: string | null) => name || t('General');
+  const groupName = (name: string | null) => {
+    const own = laidOut(name);
+    return own ? nodeLabel(own) : name || t('General');
+  };
   const pickGroup = (i: number) => (e: { stopPropagation: () => void }) => {
     e.stopPropagation();
     setShownAt(i);
@@ -705,6 +725,8 @@ const [overGroup, setOverGroup] = useState<string | null>(null);
   const [groupHint, setGroupHint] = useState<{ name: string; where: 'before' | 'after'; axis: 'x' | 'y' } | null>(null);
   const groupDrop = (name: string | null, i: number, axis: 'x' | 'y' = 'x') => {
     const key = name ?? '';
+    // A section of its own takes drops in its box; dragged over, its tab or step only shows it.
+    if (laidOut(name)) return ctx.active && one ? { onDragOver: () => i !== at && setShownAt(i) } : {};
     const movable = !!ctx.moveGroup && !!key && groups.length > 1;
     if (!(ctx.dropInGroup && ctx.active) && !movable && dragGroup === null) return {};
     return {
@@ -789,16 +811,37 @@ const [overGroup, setOverGroup] = useState<string | null>(null);
     // Nothing left: back to none, as a field without settings is kept.
     return Object.keys(json).length ? json : null;
   };
-  const field = (f: ParamNode) => (
+  /** A section, tabs, sidebar or columns: a box that takes fields, and others like it. */
+  const box = (f: ParamNode, cell: string): ReactNode => {
+    const kind = layoutKind(f.values);
+    const Icon = LAYOUT_ICONS[kind];
+    const inside = paramsOf(f.children);
+    return (
+      <Frame key={f.key} node={f} ctx={ctx} axis={cell ? 'y' : 'x'} label={false} className={cx('bg-secondary_subtle p-3 outline outline-dashed outline-1 outline-border-primary', cell, f.values.is_show === false && 'opacity-50')}>
+        <p className="mb-2 flex items-center gap-1.5 text-sm font-semibold text-secondary">
+          <Icon className="size-4 text-fg-quaternary" />
+          {nodeLabel(f)}
+          <span className="text-xs font-medium text-quaternary">{t(LAYOUT_NAMES[kind])}</span>
+        </p>
+        <Inside node={f} ctx={ctx} empty={kind === 'section' ? t('Drop fields here') : t('Drop sections or fields here')}>
+          <div className={cx('grid gap-x-4 gap-y-3', kind === 'columns' ? COLUMN_GRID[Math.min(inside.length, 4)] : 'grid-cols-1 sm:grid-cols-4')}>
+            {inside.map((c) => field(c, kind === 'columns' ? '' : undefined))}
+          </div>
+        </Inside>
+      </Frame>
+    );
+  };
+  /** cell: where it sits in its grid, when not by its width. */
+  const field = (f: ParamNode, cell?: string): ReactNode => isLayout(f.values) ? box(f, cell ?? 'sm:col-span-4') : (
     <Frame
       key={f.key}
       node={f}
       ctx={ctx}
       axis="x"
       label={false}
-      className={cx('p-2', fieldSpan(liveWidth?.key === f.key ? { ...f.values, json_config: withWidth(f, liveWidth.width) } : f.values), f.values.is_show === false && 'opacity-50')}
+      className={cx('p-2', cell ?? fieldSpan(liveWidth?.key === f.key ? { ...f.values, json_config: withWidth(f, liveWidth.width) } : f.values), f.values.is_show === false && 'opacity-50')}
     >
-      {ctx.resize && (
+      {ctx.resize && cell === undefined && (
         <EdgeResizer
           label={t('Resize {name}', { name: nodeLabel(f) })}
           className="-right-2.5 hidden sm:block"
@@ -838,7 +881,7 @@ const [overGroup, setOverGroup] = useState<string | null>(null);
   );
   const grid = (fields: ParamNode[], end: boolean) => (
     <div className="grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-4">
-      {fields.map(field)}
+      {fields.map((f) => field(f))}
       {end && <EndSlot ctx={ctx} text={t('Drop a field')} className="sm:col-span-4" />}
     </div>
   );
@@ -846,7 +889,7 @@ const [overGroup, setOverGroup] = useState<string | null>(null);
   // A group being renamed (double click on its heading, tab or step): a box takes the label's place.
   const [renaming, setRenaming] = useState<string | null>(null);
   const rename = (key: string) =>
-    ctx.renameGroup
+    ctx.renameGroup && !laidOut(key)
       ? {
           onDoubleClick: (e: { stopPropagation: () => void }) => {
             e.stopPropagation();
@@ -923,7 +966,7 @@ const [overGroup, setOverGroup] = useState<string | null>(null);
                 </button>
                 ),
               ]),
-          ...(name !== null && folded.has(name) ? [] : fields).map(field),
+          ...(name !== null && folded.has(name) ? [] : fields).map((f) => field(f)),
         ])}
         <EndSlot ctx={ctx} text={t('Drop a field')} className="sm:col-span-4" />
       </div>

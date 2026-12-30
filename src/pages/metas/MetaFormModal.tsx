@@ -154,8 +154,8 @@ const REFERS_TO_HINTS: Record<string, string> = {
 
 /** Whether a meta of this type has a "Refers to"; one already set keeps showing so it can be cleared. */
 export function usesRefersTo(typeCode: string | undefined, refMetaId?: number | string | null): boolean {
-  // A chart's ref_meta_id is its query meta, picked under Query.
-  return typeCode !== 'chart' && ((!!typeCode && typeCode in REFERS_TO_HINTS) || !!refMetaId);
+  // A chart's ref_meta_id is its query meta or model, picked under Query; a model's is its workflow (ModelWorkflowPanel).
+  return typeCode !== 'chart' && typeCode !== 'model' && ((!!typeCode && typeCode in REFERS_TO_HINTS) || !!refMetaId);
 }
 
 export function MetaFormModal({
@@ -476,7 +476,7 @@ export function MetaFormModal({
                         />,
                       )}
                     {/* Editing in the dialog, the table sits with the name; on the page, in Data source. */}
-                    {!parts && !creating && tableField}
+                    {!parts && !creating && typeCode !== 'model' && tableField}
                   </>,
                 )}
                 {row(
@@ -515,15 +515,15 @@ export function MetaFormModal({
             group(
               t('Query'),
               row(
-                t('Query meta'),
-                t('The query (made in the query builder) the chart reads. Its table or SQL, when set, come first.'),
+                t('Query or model'),
+                t('The query (made in the query builder) or model the chart reads. Its table or SQL, when set, come first.'),
                 <MetaLookupField
-                  {...named(t('Query meta'))}
+                  {...named(t('Query or model'))}
                   isOptional={!inline}
                   value={form.ref_meta_id}
                   onChange={(v) => set('ref_meta_id', v)}
-                  hint={hinted(fe('ref_meta_id'), t('The query (made in the query builder) the chart reads. Its table or SQL, when set, come first.'))}
-                  items={metaChoices(options.filter((o) => o.type === 'query'))}
+                  hint={hinted(fe('ref_meta_id'), t('The query (made in the query builder) or model the chart reads. Its table or SQL, when set, come first.'))}
+                  items={metaChoices(options.filter((o) => (o.type === 'query' || o.type === 'model')))}
                 />,
               ),
             )}
@@ -725,11 +725,11 @@ export function MetaFormModal({
                     (v) => set('is_public', v),
                   )}
                 {isAdmin && toggleRow(t('Open to everyone signed in'), t('Every signed-in user may view it, without a role.'), form.is_open, (v) => set('is_open', v))}
-                {(typeCode === 'form' || typeCode === 'excel_import' || typeCode === 'matrix') &&
+                {(typeCode === 'form' || typeCode === 'model' || typeCode === 'excel_import' || typeCode === 'matrix') &&
                   toggleRow(
                     t('Keep a log of changes'),
                     t('Each save’s changes show under History.', {
-                      kind: t(typeCode === 'form' ? 'form' : typeCode === 'matrix' ? 'matrix' : 'import'),
+                      kind: t(typeCode === 'form' || typeCode === 'model' ? 'form' : typeCode === 'matrix' ? 'matrix' : 'import'),
                     }),
                     form.is_log,
                     (v) => set('is_log', v),

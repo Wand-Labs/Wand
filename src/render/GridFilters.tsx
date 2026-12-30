@@ -89,7 +89,7 @@ export function asFilter(p: MetaParam): MetaParam {
   return { ...p, ...lookup, json_config: options ? { ...(p.json_config ?? {}), options } : p.json_config };
 }
 
-function FilterField({
+export function FilterField({
   param,
   statuses,
   value,

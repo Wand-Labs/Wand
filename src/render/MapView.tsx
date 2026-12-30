@@ -73,7 +73,7 @@ export function MapView({ def, scope, initialFilters }: { def: MetaDef; scope?: 
   useEffect(() => {
     if (!locationField) return;
     let live = true;
-    dataApi.list(meta.id, { per_page: 1000, filter: filters, scope }).then(
+    dataApi.list(meta.id, { view: 'map', per_page: 1000, filter: filters, scope }).then(
       (r) => {
         if (!live) return;
         setRows(r.data);

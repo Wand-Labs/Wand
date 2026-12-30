@@ -10,7 +10,7 @@ import { MetaView } from './MetaView';
 import { ReportView } from './ReportView';
 import { StatementView } from './StatementView';
 import { WorkspaceView } from './WorkspaceView';
-import { title, useMetaDef } from './definitions';
+import { isModelWorkspace, title, useMetaDef } from './definitions';
 import { PageToolsRow } from './pageTools';
 import { DrilldownContextProvider, useDrilldown, type DrillTarget } from './drilldown';
 import { t } from '@/i18n';
@@ -122,7 +122,7 @@ interface DrillProps {
 function DrillModal({ stack, onBack, onClose }: DrillProps) {
   const top = stack[stack.length - 1];
   const { def } = useMetaDef(top.metaId);
-  const grid = def?.meta.type?.code === 'datagrid' || def?.meta.type?.code === 'statement';
+  const grid = ['datagrid', 'model', 'statement'].includes(def?.meta.type?.code ?? '');
 
   return (
     // A datagrid gets the whole width and fills the height: only its rows scroll.
@@ -139,7 +139,7 @@ function DrillDrawer({ stack, onBack, onClose }: DrillProps) {
   const top = stack[stack.length - 1];
   const { def } = useMetaDef(top.metaId);
   const name = def ? title(def.meta) : '';
-  const grid = def?.meta.type?.code === 'datagrid' || def?.meta.type?.code === 'statement';
+  const grid = ['datagrid', 'model', 'statement'].includes(def?.meta.type?.code ?? '');
   return (
     <Drawer title={name} description={top.label} header={<DrillPath stack={stack} onBack={onBack} className="mt-3" />} onClose={onClose} skeleton={grid ? 'table' : 'form'}>
       <DrillTargetView key={stack.length} target={top} />
@@ -179,6 +179,9 @@ function DrillTargetView({ target, fill = false }: { target: DrillTarget; /** A 
   if (!def) return <SkeletonTable />;
 
   switch (def.meta.type?.code) {
+    case 'model':
+      if (target.params.id && isModelWorkspace(def)) return <WorkspaceView def={def} recordId={target.params.id} single />;
+      return <GridView def={def} fixed={target.params} fill={fill} />;
     case 'datagrid':
       return <GridView def={def} fixed={target.params} fill={fill} />;
     case 'statement':

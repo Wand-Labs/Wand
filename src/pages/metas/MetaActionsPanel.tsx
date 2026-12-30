@@ -21,6 +21,7 @@ import { actionIcons } from '../../render/GridView';
 import { BUTTON_WHEN_TIP } from '../../render/actionWhen';
 import { ACTION_CLASSES, actionLook } from '../../render/actionClass';
 import { cx } from '@/utils/cx';
+import { useServiceOperations } from './useServiceOperations';
 
 import { SkeletonList } from '@/components/Skeletons';
 const KINDS: { value: ActionKind; label: string; hint: string }[] = [
@@ -31,10 +32,14 @@ const KINDS: { value: ActionKind; label: string; hint: string }[] = [
   { value: 'import', label: 'Import', hint: 'Loads an Excel file into a table through an Excel import meta.' },
   { value: 'stage_query', label: 'Stage query', hint: 'Runs a stage query; the get (or the picked row) fills its parameters first.' },
   { value: 'consolidate', label: 'Consolidate', hint: "Merges the picked rows into one new record of the form, lines included: each field by its Group (sum, avg, concat…). With a get, its rows for each picked record are merged." },
+  { value: 'service', label: 'Service', hint: 'Uses an outside service on the picked row: tests a connection, reads a bank’s statements…' },
+  { value: 'connector', label: 'Connect', hint: 'Shows the records of another grid or model connected to the picked row, to connect more or disconnect.' },
 ];
 
-/** The kind of meta a button points at: a form, an Excel import or a stage query. */
-const targetOf = (kind: ActionKind) => (kind === 'import' || kind === 'stage_query' ? kind : 'form');
+/** The kind of meta a button points at: a form, an Excel import, a stage query or (connector) a grid. */
+const targetOf = (kind: ActionKind) => (kind === 'import' || kind === 'stage_query' || kind === 'connector' ? kind : 'form');
+/** Buttons that always work on a picked row. */
+const onRows = (kind: ActionKind) => kind === 'consolidate' || kind === 'connector';
 
 interface ActionForm {
   action: ActionKind;
@@ -52,12 +57,14 @@ interface ActionForm {
   when: string;
   /** json_config.open_in: where the form opens, as a drilldown's. */
   open_in: 'modal' | 'drawer' | 'page';
+  /** json_config.service: what a service button does (metaApi.serviceActions). */
+  service: string;
   /** json_config.class: its look (success, info, warning…); empty: the usual for its kind. */
   class: string;
 }
 
-/** Buttons that open their form (not delete, an import or a stage query) can say where it opens. */
-const opensForm = (kind: ActionKind) => kind !== 'delete' && targetOf(kind) === 'form';
+/** Buttons that open their form (not delete, an import, a stage query or a service) can say where it opens. */
+const opensForm = (kind: ActionKind) => kind !== 'delete' && kind !== 'service' && targetOf(kind) === 'form';
 
 function toForm(a: MetaAction | null, next: number): ActionForm {
   return {
@@ -73,6 +80,7 @@ function toForm(a: MetaAction | null, next: number): ActionForm {
     params: a?.json_config?.params ? JSON.stringify(a.json_config.params, null, 2) : '',
     when: a?.json_config?.when ?? '',
     open_in: a?.json_config?.open_in ?? 'modal',
+    service: a?.json_config?.service ?? '',
     class: a?.json_config?.class ?? '',
   };
 }
@@ -93,9 +101,10 @@ export function MetaActionsPanel({ meta, options }: { meta: Meta; options: MetaO
   const [deleting, setDeleting] = useState<MetaAction | null>(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
 
-  const forms = options.filter((o) => o.type === 'form');
-  const gets = options.filter((o) => o.type === 'get');
-  const imports = options.filter((o) => o.type === 'excel_import');
+  const services = useServiceOperations(form.action === 'service');
+  const forms = options.filter((o) => o.type === 'form' || o.type === 'model');
+  const gets = options.filter((o) => o.type === 'get' || o.type === 'model');
+  const imports = options.filter((o) => o.type === 'excel_import' || o.type === 'model');
   const stageQueries = options.filter((o) => o.type === 'stage_query');
 
   async function load() {
@@ -136,10 +145,10 @@ export function MetaActionsPanel({ meta, options }: { meta: Meta; options: MetaO
         // Edit and Delete sit on each row, so they stay out of the toolbar (its ⋯ menu still has them).
         show_in_row: kind === 'edit' || kind === 'delete',
         show_in_toolbar: kind !== 'edit' && kind !== 'delete',
-        params: needsRow && !f.params ? '{\n  "id": "id"\n}' : kind === 'import' ? '' : f.params,
+        params: kind === 'service' || kind === 'connector' ? '' : needsRow && !f.params ? '{\n  "id": "id"\n}' : kind === 'import' ? '' : f.params,
         // A form, an import and a stage query are different kinds of meta.
         form_meta_id: targetOf(kind) === targetOf(f.action) ? f.form_meta_id : '',
-        get_meta_id: kind === 'import' ? '' : f.get_meta_id,
+        get_meta_id: kind === 'import' || kind === 'service' || kind === 'connector' ? '' : f.get_meta_id,
       };
     });
   }
@@ -154,14 +163,14 @@ export function MetaActionsPanel({ meta, options }: { meta: Meta; options: MetaO
       return;
     }
     // Only a button on a row has a row to check.
-    const when = form.action === 'consolidate' || form.needs_row ? form.when.trim() : '';
+    const when = onRows(form.action) || form.needs_row ? form.when.trim() : '';
     const input: MetaActionInput = {
       action: form.action,
       label: form.label.trim(),
       icon_cls: form.icon_cls || null,
       form_meta_id: form.form_meta_id ? Number(form.form_meta_id) : null,
       get_meta_id: form.get_meta_id ? Number(form.get_meta_id) : null,
-      needs_row: form.action === 'consolidate' || form.needs_row,
+      needs_row: onRows(form.action) || form.needs_row,
       show_in_toolbar: form.show_in_toolbar,
       show_in_row: form.show_in_row,
       order_number: Number(form.order_number) || 1,
@@ -169,7 +178,8 @@ export function MetaActionsPanel({ meta, options }: { meta: Meta; options: MetaO
         // A modal is the default, so it's left out.
         const openIn = opensForm(form.action) && form.open_in !== 'modal' ? form.open_in : null;
         const cls = form.class || null;
-        return params || when || openIn || cls ? { ...(params && { params }), ...(when && { when }), ...(openIn && { open_in: openIn }), ...(cls && { class: cls }) } : null;
+        const service = form.action === 'service' ? form.service : '';
+        return params || when || openIn || cls || service ? { ...(params && { params }), ...(when && { when }), ...(openIn && { open_in: openIn }), ...(cls && { class: cls }), ...(service && { service }) } : null;
       })(),
     };
     setSaving(true);
@@ -209,7 +219,7 @@ export function MetaActionsPanel({ meta, options }: { meta: Meta; options: MetaO
           <h2 id="toolbar-heading" className="text-lg font-semibold text-primary">
             {t('Toolbar')}
           </h2>
-          <p className="text-sm text-tertiary">{meta.type?.code === 'datagrid' || !meta.type ? t('Buttons on this grid. Each opens a form; a get decides the values the form opens with.') : t('Buttons in its toolbar (those needing no record) and in a record’s right-click menu. Each opens a form; a get decides the values the form opens with.')}</p>
+          <p className="text-sm text-tertiary">{['datagrid', 'model', undefined].includes(meta.type?.code) ? t('Buttons on this grid. Each opens a form; a get decides the values the form opens with.') : t('Buttons in its toolbar (those needing no record) and in a record’s right-click menu. Each opens a form; a get decides the values the form opens with.')}</p>
         </div>
         <Button size="sm" iconLeading={Plus} onPress={() => open(null)}>
           {t('Add button')}
@@ -263,7 +273,7 @@ export function MetaActionsPanel({ meta, options }: { meta: Meta; options: MetaO
         </ul>
       ) : (
         <p className="rounded-xl bg-primary px-4 py-5 text-sm text-tertiary ring-1 ring-secondary ring-inset">
-          {meta.type?.code === 'datagrid' || !meta.type ? t('No buttons yet, so this grid is read-only. Add one to open a form from it.') : t('No buttons yet.')}
+          {['datagrid', 'model', undefined].includes(meta.type?.code) ? t('No buttons yet, so this grid is read-only. Add one to open a form from it.') : t('No buttons yet.')}
         </p>
       )}
 
@@ -316,6 +326,16 @@ export function MetaActionsPanel({ meta, options }: { meta: Meta; options: MetaO
                     hint={fe('form_meta_id') ?? (stageQueries.length ? t('The query this button runs, after a dry-run check.') : t('No stage queries yet. Create one on the Metas page.'))}
                     items={metaChoices(stageQueries)}
                   />
+                ) : form.action === 'connector' ? (
+                  <MetaLookupField
+                    label={t('Connects to')}
+                    isRequired
+                    placeholder={t('Choose a grid or model…')}
+                    value={form.form_meta_id}
+                    onChange={(v) => set('form_meta_id', v)}
+                    hint={fe('form_meta_id') ?? t('Its records are connected. When this table has a connector field to them, the button works on that field. People need edit permission on this grid.')}
+                    items={metaChoices(options.filter((o) => o.type === 'datagrid' || o.type === 'model'))}
+                  />
                 ) : (
                   <MetaLookupField
                     label={t('Form')}
@@ -323,11 +343,23 @@ export function MetaActionsPanel({ meta, options }: { meta: Meta; options: MetaO
                     placeholder={t('Choose a form…')}
                     value={form.form_meta_id}
                     onChange={(v) => set('form_meta_id', v)}
-                    hint={fe('form_meta_id') ?? (form.action === 'delete' ? t('The row is removed from this form’s table.') : t('The form this button opens.'))}
+                    hint={fe('form_meta_id') ?? (form.action === 'delete' ? t('The row is removed from this form’s table.') : form.action === 'service' ? t('The form of the table the row is in.') : t('The form this button opens.'))}
                     items={metaChoices(forms)}
                   />
                 )}
-                {form.action !== 'delete' && form.action !== 'import' && (
+                {form.action === 'service' && (
+                  <NativeSelect
+                    label={t('What it does')}
+                    value={form.service}
+                    onChange={(e) => {
+                      const picked = services.find((s) => s.key === e.target.value);
+                      setForm((f) => ({ ...f, service: e.target.value, needs_row: picked?.needs_row ?? f.needs_row }));
+                    }}
+                    hint={fe('json_config.service')}
+                    options={[{ label: t('Choose…'), value: '' }, ...services.map((s) => ({ label: s.label, value: s.key }))]}
+                  />
+                )}
+                {!['delete', 'import', 'service', 'connector'].includes(form.action) && (
                   <MetaLookupField
                     label={t('Get (opens with)')}
                     value={form.get_meta_id}
@@ -347,7 +379,7 @@ export function MetaActionsPanel({ meta, options }: { meta: Meta; options: MetaO
                   />
                 )}
               </div>
-              {form.action !== 'import' && (
+              {!['import', 'service', 'connector'].includes(form.action) && (
               <CodeEditor
                 language="json"
                 label={t('Parameters')}
@@ -369,11 +401,11 @@ export function MetaActionsPanel({ meta, options }: { meta: Meta; options: MetaO
 
             <Section title={t('Placement')}>
               <div className="grid gap-4 sm:grid-cols-2">
-                <Toggle label={t('Needs a picked row')} hint={form.action === 'consolidate' ? t('Always: it merges the picked rows. Its grid gets checkboxes to pick them.') : t('Disabled until a row is picked.')} isSelected={form.action === 'consolidate' || form.needs_row} isDisabled={form.action === 'consolidate'} onChange={(v) => set('needs_row', v)} />
+                <Toggle label={t('Needs a picked row')} hint={form.action === 'consolidate' ? t('Always: it merges the picked rows. Its grid gets checkboxes to pick them.') : form.action === 'connector' ? t('Always: it connects the picked row.') : t('Disabled until a row is picked.')} isSelected={onRows(form.action) || form.needs_row} isDisabled={onRows(form.action)} onChange={(v) => set('needs_row', v)} />
                 <Toggle label={t('Show in the toolbar')} hint={t('A button above the grid.')} isSelected={form.show_in_toolbar} onChange={(v) => set('show_in_toolbar', v)} />
                 <Toggle label={t('Show on each row')} hint={t('An icon at the end of every row.')} isSelected={form.show_in_row} onChange={(v) => set('show_in_row', v)} />
               </div>
-              {(form.action === 'consolidate' || form.needs_row) && (
+              {(onRows(form.action) || form.needs_row) && (
                 <div className="mt-4">
                   <Input
                     label={t('Show when')}

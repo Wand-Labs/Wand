@@ -98,8 +98,6 @@ export const chatApi = {
   rename: (chatId: number, name: string) => api<ChatSummary>(`/chats/${chatId}`, { method: 'PUT', body: JSON.stringify({ name }) }),
   add: (chatId: number, userIds: number[]) => post<ChatSummary>(`/chats/${chatId}/members`, { user_ids: userIds }),
   leave: (chatId: number) => api<{ left: boolean }>(`/chats/${chatId}/members/me`, { method: 'DELETE' }),
-  /** An approved WhatsApp template into a WhatsApp conversation. */
-  sendTemplate: (chatId: number, name: string, language: string, values: string[]) => post<{ id: number }>(`/chats/${chatId}/template`, { name, language, values }),
   send: (chatId: number, body: string, record?: SharedRecord) => post<ChatMessage>(`/chats/${chatId}/messages`, record ? { body, record } : { body }),
   read: (chatId: number, messageId: number) => api(`/chats/${chatId}/read`, { method: 'POST', body: JSON.stringify({ message_id: messageId }), notify: false }),
   typing: (chatId: number) => api(`/chats/${chatId}/typing`, { method: 'POST', notify: false }),

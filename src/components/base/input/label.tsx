@@ -59,6 +59,8 @@ export const Label = ({ isInvalid, isRequired, isOptional, tooltip, tooltipDescr
             {tooltip && (
                 <Tooltip title={tooltip} description={tooltipDescription} placement="top">
                     <TooltipTrigger
+                        // Its own button: in a date or combo box it would else be the one that opens the field.
+                        slot={null}
                         // `TooltipTrigger` inherits the disabled state from the parent form field
                         // but we don't that. We want the tooltip be enabled even if the parent
                         // field is disabled.

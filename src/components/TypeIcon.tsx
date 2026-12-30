@@ -19,6 +19,7 @@ const icons: Record<string, Icon> = {
   gantt: AlignLeft01,
   get: Database01,
   matrix: Grid03,
+  model: Database02,
   notification: Bell01,
   page: LayoutAlt02,
   query: FileSearch02,
