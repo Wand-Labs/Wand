@@ -45,6 +45,7 @@ export function ComboField({
   isOptional,
   addon,
   action,
+  header,
   isDisabled,
 }: {
   label?: string;
@@ -65,6 +66,8 @@ export function ComboField({
   isOptional?: boolean;
   addon?: ReactNode;
   action?: { label: string; icon: FC<{ className?: string }>; onSelect: () => void };
+  /** Shown above the choices, in view while they scroll. */
+  header?: ReactNode;
   /** Shown but not changeable (e.g. a form script made it read-only). */
   isDisabled?: boolean;
 }) {
@@ -156,16 +159,23 @@ export function ComboField({
           </HintText>
         )}
 
-        <Popover size={size} triggerRef={groupRef} style={{ width: groupRef.current?.offsetWidth }}>
+        <Popover size={size} triggerRef={groupRef} style={{ width: groupRef.current?.offsetWidth }} className={cx(header && 'flex flex-col overflow-hidden!')}>
+          {header && (
+            // Pressing it leaves the cursor in the field, or the list would close.
+            <div onMouseDown={(e) => e.preventDefault()} className="shrink-0 px-1.5 pt-0.5 pb-1">
+              {header}
+            </div>
+          )}
           <ListBox
             ref={listRef}
-            className="outline-hidden"
+            // Under a header only the choices scroll, so the arrows never move behind it.
+            className={cx('outline-hidden', header && 'min-h-0 overflow-y-auto')}
             renderEmptyState={() => <p className="px-3 py-2 text-sm text-tertiary">{nothing}</p>}
           >
             {(item: ComboOption) =>
               item.id === ACTION ? (
                 // Stays at the bottom of the open list, over the choices scrolling under it.
-                <SelectItem id={ACTION} label={item.label} icon={action?.icon} className="sticky -bottom-1 z-10 mt-1 border-t border-secondary bg-primary pt-1 pb-1" />
+                <SelectItem id={ACTION} label={item.label} icon={action?.icon} className={cx('sticky z-10 mt-1 border-t border-secondary bg-primary pt-1 pb-1', header ? 'bottom-0' : '-bottom-1')} />
               ) : (
                 <SelectItem id={item.id} label={item.label} isDisabled={item.id === EMPTY} />
               )

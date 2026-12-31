@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { DotsVertical, Grid01, SearchLg, ShoppingCart01, XClose } from '@untitledui/icons';
+import { DotsVertical, FilterLines, Grid01, SearchLg, ShoppingCart01, XClose } from '@untitledui/icons';
 import { Button as AriaButton } from 'react-aria-components';
 import { useFilter } from 'react-aria';
 import { dataApi, type DataRow, type Page } from '../lib/dataApi';
@@ -14,7 +14,7 @@ import { CheckboxBase } from '@/components/base/checkbox/checkbox';
 import { Input } from '@/components/base/input/input';
 import { useDebounced } from '@/hooks/use-debounced';
 import { cx } from '@/utils/cx';
-import { ColumnValue } from './Cell';
+import { Cell, ColumnValue } from './Cell';
 import { lookupFields, lookupOption, primaryKey, rowLabel, title, useLookup, useMetaDef, visibleParams, type LookupOption } from './definitions';
 import { t } from '@/i18n';
 import { useLookupCriteria } from './lookupCriteria';
@@ -139,6 +139,7 @@ export function LookupField({
   return (
     <>
       <ComboField
+        header={criteria && <FilteredBy refId={refId} criteria={criteria} />}
         action={add?.form_meta_id ? { label: add.label, icon: iconOf(add), onSelect: () => adding.run(add) } : undefined}
         label={label}
         aria-label={ariaLabel}
@@ -200,6 +201,37 @@ export function LookupField({
       )}
     </>
   );
+}
+
+/** The card over a filtered lookup's choices: the fields its records are kept to, and with what. */
+function FilteredBy({ refId, criteria }: { refId: number; criteria: Record<string, string> }) {
+  const { def, error } = useMetaDef(refId);
+  if (!def && !error) return null;
+  return (
+    <div role="note" className="flex items-start gap-2 rounded-md bg-secondary px-2.5 py-2 text-xs text-tertiary ring-1 ring-secondary ring-inset">
+      <FilterLines className="mt-0.5 size-3.5 shrink-0 text-fg-quaternary" aria-hidden="true" />
+      <div className="min-w-0">
+        <p>{t('Filtered by')}</p>
+        {Object.entries(criteria).map(([field, value]) => {
+          const param = def?.params.find((p) => p.field_path === field);
+          return (
+            <p key={field} className="break-words">
+              {param?.label_name || param?.param_name || field}: <span className="font-medium text-secondary">{param ? <FilterValue param={param} value={value} /> : value}</span>
+            </p>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+/** What a filter keeps to, as a grid would show it; a lookup's record is asked for by its value, as it may be beyond the first 100. */
+function FilterValue({ param, value }: { param: MetaParam; value: string }) {
+  const record = useLookup(param, { [lookupFields(param).value]: value })?.[0];
+  if (param.is_select && param.ref_meta_id) return record?.label ?? value;
+  // shortcut: the ERP apps' stage numbers (Magic: ErpSeeder), until a field can name its values.
+  if (param.field_path === 'docstatus') return [t('Draft'), t('Submitted'), t('Cancelled'), t('Closed')][Number(value)] ?? value;
+  return <Cell param={param} value={param.data_type === 'boolean' ? value === 'true' || value === '1' : value} />;
 }
 
 /** A lookup meta's buttons (null: none), for the field and its dialog. Its records are read again by key after a change: a form's row need not have the lookup's fields. */

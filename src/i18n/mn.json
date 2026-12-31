@@ -3908,5 +3908,8 @@
   "Apply": "Хэрэглэх",
   "Remove link": "Холбоос арилгах",
   "Formatting": "Хэлбэржүүлэлт",
-  "Link address": "Холбоосын хаяг"
+  "Link address": "Холбоосын хаяг",
+  "Filtered by": "Шүүлтүүр",
+  "Submitted": "Баталгаажсан",
+  "Closed": "Хаагдсан"
 }
