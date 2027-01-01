@@ -121,7 +121,7 @@ interface DrillProps {
 
 function DrillModal({ stack, onBack, onClose }: DrillProps) {
   const top = stack[stack.length - 1];
-  const { def } = useMetaDef(top.metaId);
+  const { def } = useMetaDef(top.metaId, top.params.id);
   const grid = ['datagrid', 'model', 'statement'].includes(def?.meta.type?.code ?? '');
 
   return (
@@ -137,7 +137,7 @@ function DrillModal({ stack, onBack, onClose }: DrillProps) {
 /** The same as the modal, in a drawer from the right (components/Modal Drawer). */
 function DrillDrawer({ stack, onBack, onClose }: DrillProps) {
   const top = stack[stack.length - 1];
-  const { def } = useMetaDef(top.metaId);
+  const { def } = useMetaDef(top.metaId, top.params.id);
   const name = def ? title(def.meta) : '';
   const grid = ['datagrid', 'model', 'statement'].includes(def?.meta.type?.code ?? '');
   return (
@@ -174,7 +174,7 @@ function DrillPath({ stack, onBack, className }: { stack: DrillTarget[]; onBack:
 
 /** The target meta, given the drilldown's values as filters, parameters or the record to open. */
 function DrillTargetView({ target, fill = false }: { target: DrillTarget; /** A grid fills the height it's given (in the modal). */ fill?: boolean }) {
-  const { def, error } = useMetaDef(target.metaId);
+  const { def, error } = useMetaDef(target.metaId, target.params.id);
   if (error) return <Alert>{error}</Alert>;
   if (!def) return <SkeletonTable />;
 

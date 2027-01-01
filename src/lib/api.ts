@@ -48,6 +48,7 @@ export const tokenStore = {
 const SETUP = [
   /^\/metas\/\d+(\?translated=1)?$/,
   /^\/metas\/\d+\/(params|actions)(\?[^/]*)?$/,
+  /^\/metas\/\d+\/document$/,
   /^\/metas\/\d+\/page$/,
   /^\/workflows\/\d+(\?translated=1)?$/,
   /^\/(themes|menu-styles|meta-tree|meta-types|metas\/options|user|user\/access|user\/session)$/,

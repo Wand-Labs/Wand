@@ -355,6 +355,11 @@ export const metaApi = {
     api<Tag>(`/tags/${id}`, { method: "PUT", body: JSON.stringify(input) }),
   removeTag: (id: number) => api<null>(`/tags/${id}`, { method: "DELETE" }),
 
+  /** All a screen needs to open, in one answer: the meta, its line forms and the metas its lookups pick from, as screens show them (by id), and the record with its lines; what this person may not open is left out. */
+  document: (id: number, record?: string | null) =>
+    api<{ metas: Record<string, { meta: Meta; params: MetaParam[]; actions: MetaAction[] }>; record: Record<string, unknown> | null }>(
+      `/metas/${id}/document${record ? `?record=${encodeURIComponent(record)}` : ""}`,
+    ),
   /** layout: a form's sections, tabs… too, their fields inside (else the fields alone). effective: what a screen shows with (a grid that reuses another gets the merged params); without it, the meta's own, as the builder edits them. */
   params: (metaId: number, effective = false, translated = false, layout = false) =>
     api<MetaParam[]>(

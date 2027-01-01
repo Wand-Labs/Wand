@@ -35,13 +35,13 @@ const MAX_DEPTH = 4;
  * grid reaches down to the bottom of the window.
  */
 export function MetaView({ metaId, depth = 0, preset: given, fill }: { metaId: number; depth?: number; preset?: Preset; fill?: boolean }) {
-  const { def, error } = useMetaDef(metaId);
+  const [search] = useSearchParams();
+  const { def, error } = useMetaDef(metaId, depth === 0 ? search.get('record') : null);
   // Kept by value: a new object each render would reload the form it gives fixed values to.
   const presetKey = JSON.stringify(given ?? null);
   const preset = useMemo(() => given, [presetKey]);
   // A link like /app/{form or report}?record=12 (e.g. from a notification) opens that record.
   const { pathname } = useLocation();
-  const [search] = useSearchParams();
   const linked = isRunPathOf(pathname, def?.meta ?? { id: metaId }) ? search.get('record') : null;
 
   if (error) return <Alert>{error}</Alert>;

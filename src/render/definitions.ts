@@ -24,7 +24,10 @@ const defs = new Map<number, Promise<MetaDef>>();
 const lookups = new Map<number, Promise<DataRow[]>>();
 const actionLists = new Map<number, Promise<MetaAction[]>>();
 const workflows = new Map<number, Promise<WorkflowDef>>();
-onDataWrite(() => lookups.clear());
+onDataWrite(() => {
+  lookups.clear();
+  brought = null;
+});
 
 export function clearRenderCache() {
   defs.clear();
@@ -37,12 +40,34 @@ export function clearRenderCache() {
 const fieldsOf = (tree: MetaParam[], hidden = false): MetaParam[] =>
   tree.flatMap((p) => (isLayout(p) ? fieldsOf(p.children ?? [], hidden || !p.is_show) : [hidden ? { ...p, is_show: false } : p]));
 
-/** One meta and its params, from the session cache (loaded once). */
-export function loadDef(id: number): Promise<MetaDef> {
+/** The record that came with its form's definition (loadDef), until the form takes it (loadRecord). */
+let brought: { key: string; row: DataRow; at: number } | null = null;
+
+/** A form's record with its lines: the one that just came with its definition, else asked for. */
+export function loadRecord(metaId: number, recordId: string): Promise<DataRow> {
+  const came = brought;
+  brought = null;
+  return came?.key === `${metaId}:${recordId}` && Date.now() - came.at < 5000 ? Promise.resolve(came.row) : dataApi.get(metaId, recordId);
+}
+
+/**
+ * One meta and its params, from the session cache (loaded once). Its line forms, lookups and their
+ * buttons come in the same answer and are cached too, and with recordId that record (loadRecord).
+ */
+export function loadDef(id: number, recordId?: string | null): Promise<MetaDef> {
   let p = defs.get(id);
   if (!p) {
-    // Screens show names and labels in the user's language (see languageApi).
-    p = Promise.all([metaApi.get(id, true), metaApi.params(id, true, true, true)]).then(([meta, tree]) => ({ meta, params: fieldsOf(tree), tree }));
+    // Names and labels are in the user's language (see languageApi).
+    p = metaApi.document(id, recordId).then(({ metas, record }) => {
+      if (record) brought = { key: `${id}:${recordId}`, row: record, at: Date.now() };
+      const made = Object.values(metas).map(({ meta, params: tree, actions }) => {
+        const def: MetaDef = { meta, params: fieldsOf(tree), tree };
+        if (!defs.has(meta.id)) defs.set(meta.id, Promise.resolve(def));
+        if (!actionLists.has(meta.id)) actionLists.set(meta.id, Promise.resolve(actions));
+        return def;
+      });
+      return made.find((def) => def.meta.id === id)!;
+    });
     p.catch(() => defs.delete(id));
     defs.set(id, p);
   }
@@ -53,21 +78,22 @@ function errorText(err: unknown, fallback: string) {
   return err instanceof ApiError ? err.message : fallback;
 }
 
-/** Loads one meta and its params. */
-export function useMetaDef(id: number | null | undefined) {
+/** Loads one meta and its params; a form opening a record asks for both together (recordId). */
+export function useMetaDef(id: number | null | undefined, recordId?: string | null) {
   const [state, setState] = useState<{ def: MetaDef | null; error: string | null }>({ def: null, error: null });
 
   useEffect(() => {
     if (!id) return;
     let live = true;
     setState({ def: null, error: null });
-    loadDef(id).then(
+    loadDef(id, recordId).then(
       (def) => live && setState({ def, error: null }),
       (err) => live && setState({ def: null, error: errorText(err, t('This screen could not be loaded.')) }),
     );
     return () => {
       live = false;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- another record of the same form is loaded by the form
   }, [id]);
 
   return state;

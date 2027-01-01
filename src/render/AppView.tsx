@@ -322,7 +322,8 @@ function navItems(items: MetaParam[], hrefOf: (p: MetaParam) => string): NavItem
  * frame, when given, draws a meta that isn't an app instead of the simple frame (RunPage: inside Meta studio).
  */
 export function RunMeta({ metaId, portal = false, frame }: { metaId: number; portal?: boolean; frame?: (def: MetaDef) => ReactNode }) {
-  const { def, error } = useMetaDef(metaId);
+  const [search] = useSearchParams();
+  const { def, error } = useMetaDef(metaId, search.get('record'));
   const { user } = useAuth();
   // Run on its own (not an app, which says so itself): the palette offers to edit it.
   useOpenMetas(def && def.meta.type?.code !== 'app' ? [{ id: metaId, label: title(def.meta) }] : []);
