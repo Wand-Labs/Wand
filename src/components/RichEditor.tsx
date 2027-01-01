@@ -136,22 +136,22 @@ export function RichEditor({
   };
 
   return (
-    <div className={cx('flex w-full flex-col gap-1.5', label && 'float-room')}>
+    <div className="flex w-full flex-col gap-1.5">
+      {label && (
+        <Label id={`${id}-label`} onClick={() => editor.current?.focus()} isRequired={!!isRequired} isInvalid={isInvalid} tooltip={labelTooltip}>
+          {label}
+        </Label>
+      )}
       <div
         data-invalid={isInvalid || undefined}
         className={cx(
-          'group/editor float-field w-full rounded-lg bg-primary shadow-xs ring-1 ring-inset focus-within:ring-2',
+          'group/editor w-full rounded-lg bg-primary shadow-xs ring-1 ring-inset focus-within:ring-2',
           isInvalid ? 'ring-error_subtle focus-within:ring-error' : 'ring-primary focus-within:ring-brand',
           isDisabled && 'bg-secondary',
         )}
       >
-        {label && (
-          <Label floating id={`${id}-label`} onClick={() => editor.current?.focus()} isRequired={!!isRequired} isInvalid={isInvalid} tooltip={labelTooltip}>
-            {label}
-          </Label>
-        )}
         {!isDisabled && (
-          <div role="toolbar" aria-label={t('Formatting')} aria-controls={id} className={cx('flex flex-wrap items-center gap-0.5 mx-0.5 border-b border-secondary px-1.5 pt-2.5 pb-1.5', compact && 'hidden pt-1.5 group-focus-within/editor:flex')}>
+          <div role="toolbar" aria-label={t('Formatting')} aria-controls={id} className={cx('flex flex-wrap items-center gap-0.5 mx-0.5 border-b border-secondary px-1.5 py-1.5', compact && 'hidden group-focus-within/editor:flex')}>
             {TOOLS.map((tool, i) =>
               tool ? (
                 <button

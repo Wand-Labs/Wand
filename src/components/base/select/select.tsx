@@ -5,7 +5,6 @@ import type { SelectProps as AriaSelectProps } from "react-aria-components";
 import { Button as AriaButton, ListBox as AriaListBox, Select as AriaSelect, SelectValue as AriaSelectValue } from "react-aria-components";
 import { Avatar } from "@/components/base/avatar/avatar";
 import { HintText } from "@/components/base/input/hint-text";
-import { floatVars } from "@/components/base/input/input";
 import { Label } from "@/components/base/input/label";
 import { cx } from "@/utils/cx";
 import { isReactComponent } from "@/utils/is-react-component";
@@ -119,25 +118,16 @@ const Select = ({
 }: SelectProps) => {
     return (
         <SelectContext.Provider value={{ size }}>
-            <AriaSelect {...rest} className={(state) => cx("flex flex-col gap-1.5", label && "float-room", typeof className === "function" ? className(state) : className)}>
+            <AriaSelect {...rest} className={(state) => cx("flex flex-col gap-1.5", typeof className === "function" ? className(state) : className)}>
                 {(state) => (
                     <>
-                        {label ? (
-                            // The label floats in the outline; it rests inside while nothing is picked (the value shows data-placeholder).
-                            <div
-                                className="float-field flex w-full"
-                                data-open={state.isOpen || undefined}
-                                data-invalid={state.isInvalid || undefined}
-                                style={floatVars(size, !!icon)}
-                            >
-                                <Label floating isRequired={hideRequiredIndicator ? false : state.isRequired} tooltip={tooltip}>
-                                    {label}
-                                </Label>
-                                <SelectValue {...state} {...{ size, placeholder }} icon={icon} />
-                            </div>
-                        ) : (
-                            <SelectValue {...state} {...{ size, placeholder }} icon={icon} />
+                        {label && (
+                            <Label isRequired={hideRequiredIndicator ? false : state.isRequired} tooltip={tooltip}>
+                                {label}
+                            </Label>
                         )}
+
+                        <SelectValue {...state} {...{ size, placeholder }} icon={icon} />
 
                         <Popover size={size} className={rest.popoverClassName}>
                             <AriaListBox items={items} className="size-full outline-hidden">

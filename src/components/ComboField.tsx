@@ -3,7 +3,6 @@ import { ChevronDown } from '@untitledui/icons';
 import { useFilter } from 'react-aria';
 import { Button as AriaButton, ComboBox, Group, Input, ListBox } from 'react-aria-components';
 import { HintText } from '@/components/base/input/hint-text';
-import { floatVars } from '@/components/base/input/input';
 import { Label } from '@/components/base/input/label';
 import { Popover } from '@/components/base/select/popover';
 import { SelectItem } from '@/components/base/select/select-item';
@@ -106,11 +105,15 @@ export function ComboField({
         isRequired={isRequired}
         isInvalid={isInvalid}
         isDisabled={isDisabled}
-        className={cx('flex w-full flex-col gap-1.5', label && 'float-room')}
+        className="flex w-full flex-col gap-1.5"
       >
+        {label && (
+          <Label isRequired={isRequired} isOptional={isOptional} tooltip={labelTooltip}>
+            {label}
+          </Label>
+        )}
         <Group
           ref={groupRef}
-          style={label ? floatVars(size === 'sm' ? 'sm' : 'md') : undefined}
           // Enter after typing, with no choice highlighted by the arrows, picks the first match.
           onKeyDownCapture={(e) => {
             const typed = text !== '' && text !== selectedLabel;
@@ -122,19 +125,12 @@ export function ComboField({
           className={({ isFocusWithin }) =>
             cx(
               'relative flex w-full items-center rounded-lg bg-primary shadow-xs ring-1 ring-primary transition-shadow duration-100 ease-linear ring-inset',
-              label && 'float-field',
               isFocusWithin && 'ring-2 ring-brand',
               isInvalid && (isFocusWithin ? 'ring-2 ring-error' : 'ring-error_subtle'),
               isDisabled && 'bg-secondary shadow-none',
             )
           }
         >
-          {label && (
-            // Inside the outline: rests over the empty field, rises into its top edge (styles/floating-label.css).
-            <Label floating isRequired={isRequired} isOptional={isOptional} tooltip={labelTooltip}>
-              {label}
-            </Label>
-          )}
           <Input
             // Only a person emptying it clears the value: React Aria empties the text itself until a newly picked choice is in its list.
             onInput={(e) => e.currentTarget.value === '' && value && onChange('')}
