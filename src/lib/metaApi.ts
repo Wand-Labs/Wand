@@ -266,10 +266,25 @@ export interface MetaUse {
   where: string;
 }
 
+/** A meta an app uses, and what testing it found: broken, worth a look, or not allowed for the role. */
+export interface TestedMeta {
+  id: number;
+  name: string;
+  type: string;
+}
+export interface TestIssue {
+  level: 'error' | 'warning' | 'access';
+  message: string;
+}
+
 export const metaApi = {
   types: () => api<MetaType[]>("/meta-types"),
   /** The places that use one meta; admins. */
   usageOf: (id: number) => api<MetaUse[]>(`/metas/${id}/usage`),
+  /** What there is to test in an app, and testing one of them; roleId: as someone with only that role. */
+  appMetas: (appId: number) => api<TestedMeta[]>(`/metas/${appId}/test`),
+  testMeta: (appId: number, metaId: number, roleId: number | null) =>
+    api<{ issues: TestIssue[] }>(`/metas/${appId}/test`, { method: "POST", body: JSON.stringify({ meta_id: metaId, role_id: roleId }), notify: false }),
   options: () => api<MetaOption[]>("/metas/options"),
   list: () => api<Meta[]>("/metas"),
   /** translated: names in the user's language, for screens; without it, the originals the builder edits. */

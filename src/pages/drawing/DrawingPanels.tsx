@@ -64,7 +64,7 @@ export const TYPE_ICONS: Record<ShapeType, FC<{ className?: string }>> = {
   group: LayersTwo01,
 };
 
-const inputClass = 'h-7 w-full min-w-0 rounded-md bg-primary px-2 text-xs text-primary ring-1 ring-primary outline-none ring-inset placeholder:text-placeholder focus:ring-2 focus:ring-brand';
+const inputClass = 'h-7 w-full min-w-0 rounded-md bg-tertiary px-2 text-xs text-primary ring-1 ring-transparent outline-none ring-inset placeholder:text-placeholder focus:ring-2 focus:ring-brand';
 
 // ---------------------------------------------------------------- layers
 

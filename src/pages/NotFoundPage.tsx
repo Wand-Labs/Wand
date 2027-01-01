@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowLeft, Home02, LogIn01 } from '@untitledui/icons';
 import { Button } from '@/components/base/buttons/button';
+import { BrandPattern } from '../components/BrandPattern';
 import { HomeLayout } from '../components/HomeHeader';
 import { FullPageLoader } from '../components/LogoLoader';
 import { useAuth } from '../auth/AuthContext';
@@ -22,7 +23,8 @@ export default function NotFoundPage() {
     );
   }
   return (
-    <main className="flex min-h-screen bg-primary">
+    <main className="relative flex min-h-screen bg-primary">
+      <BrandPattern />
       <NotFound signedIn={!!user} />
     </main>
   );
@@ -42,7 +44,7 @@ function NotFound({ signedIn }: { signedIn: boolean }) {
   }, []);
 
   return (
-    <div className="m-auto flex w-full max-w-md flex-col items-center px-6 py-16 text-center">
+    <div className="relative m-auto flex w-full max-w-md flex-col items-center px-6 py-16 text-center">
       <MissingMark />
       <p className="mt-8 text-sm font-semibold text-brand-secondary">404</p>
       <h1 className="mt-2 text-display-xs font-semibold text-primary">{t("This page doesn't exist")}</h1>

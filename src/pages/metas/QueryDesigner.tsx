@@ -75,7 +75,7 @@ const OPERATORS: { value: Operator; label: string }[] = [
 ];
 const DATA_TYPES = ['string', 'text', 'integer', 'decimal', 'boolean', 'date', 'datetime', 'time'];
 
-const field = 'rounded-md bg-primary px-2 py-1 text-sm text-primary shadow-xs ring-1 ring-primary ring-inset outline-none focus:ring-2 focus:ring-brand';
+const field = 'rounded-md bg-tertiary px-2 py-1 text-sm text-primary ring-1 ring-transparent ring-inset outline-none focus:ring-2 focus:ring-brand';
 const blankGroup = (): ConditionGroup => ({ logic: 'and', items: [] });
 const blank = (): QueryDesignDef => ({ tables: [], columns: [], where: blankGroup(), having: blankGroup(), unions: [], distinct: false, limit: null, offset: null });
 

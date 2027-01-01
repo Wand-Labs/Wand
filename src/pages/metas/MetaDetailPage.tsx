@@ -43,6 +43,7 @@ import { ProcessFlowPanel } from './ProcessFlowPanel';
 import { StructurePanel } from './StructurePanel';
 import { VersionsPanel } from './VersionsPanel';
 import { NotificationDesigner } from './NotificationDesigner';
+import { TestAppButton } from './TestApp';
 import { ThemeDesigner } from './ThemeDesigner';
 import { MenuStyleDesigner } from './MenuStyleDesigner';
 import { TranslationsPanel } from './TranslationsPanel';
@@ -147,6 +148,7 @@ export default function MetaDetailPage() {
                 {t('Open in studio')}
               </Button>
             )}
+            {mine && meta.type?.code === 'app' && <TestAppButton appId={meta.id} />}
             {hasFeature('studio') && meta.type?.code === 'project' && (
               <Button size="sm" color="secondary" iconLeading={Dataflow03} onPress={() => navigate(`/projects/${meta.id}`)}>
                 {t('Open in project manager')}
@@ -361,6 +363,8 @@ function sectionsFor(
       ),
     );
   }
+
+  if (code === 'statement') add('layout', 'Print layout', <ReportDesigner meta={meta} />);
 
   if (code === 'workflow') {
     add('main', 'Statuses', <WorkflowDesigner meta={meta} options={options} />);

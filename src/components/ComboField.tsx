@@ -3,7 +3,6 @@ import { ChevronDown } from '@untitledui/icons';
 import { useFilter } from 'react-aria';
 import { Button as AriaButton, ComboBox, Group, Input, ListBox } from 'react-aria-components';
 import { HintText } from '@/components/base/input/hint-text';
-import { floatVars } from '@/components/base/input/input';
 import { Label } from '@/components/base/input/label';
 import { Popover } from '@/components/base/select/popover';
 import { SelectItem } from '@/components/base/select/select-item';
@@ -45,6 +44,7 @@ export function ComboField({
   isOptional,
   addon,
   action,
+  header,
   isDisabled,
 }: {
   label?: string;
@@ -65,6 +65,8 @@ export function ComboField({
   isOptional?: boolean;
   addon?: ReactNode;
   action?: { label: string; icon: FC<{ className?: string }>; onSelect: () => void };
+  /** Shown above the choices, in view while they scroll. */
+  header?: ReactNode;
   /** Shown but not changeable (e.g. a form script made it read-only). */
   isDisabled?: boolean;
 }) {
@@ -103,11 +105,15 @@ export function ComboField({
         isRequired={isRequired}
         isInvalid={isInvalid}
         isDisabled={isDisabled}
-        className={cx('flex w-full flex-col gap-1.5', label && 'float-room')}
+        className="flex w-full flex-col gap-1.5"
       >
+        {label && (
+          <Label isRequired={isRequired} isOptional={isOptional} tooltip={labelTooltip}>
+            {label}
+          </Label>
+        )}
         <Group
           ref={groupRef}
-          style={label ? floatVars(size === 'sm' ? 'sm' : 'md') : undefined}
           // Enter after typing, with no choice highlighted by the arrows, picks the first match.
           onKeyDownCapture={(e) => {
             const typed = text !== '' && text !== selectedLabel;
@@ -118,20 +124,13 @@ export function ComboField({
           }}
           className={({ isFocusWithin }) =>
             cx(
-              'relative flex w-full items-center rounded-lg bg-primary shadow-xs ring-1 ring-primary transition-shadow duration-100 ease-linear ring-inset',
-              label && 'float-field',
+              'relative flex w-full items-center rounded-lg bg-tertiary ring-1 ring-transparent transition-shadow duration-100 ease-linear ring-inset',
               isFocusWithin && 'ring-2 ring-brand',
               isInvalid && (isFocusWithin ? 'ring-2 ring-error' : 'ring-error_subtle'),
               isDisabled && 'bg-secondary shadow-none',
             )
           }
         >
-          {label && (
-            // Inside the outline: rests over the empty field, rises into its top edge (styles/floating-label.css).
-            <Label floating isRequired={isRequired} isOptional={isOptional} tooltip={labelTooltip}>
-              {label}
-            </Label>
-          )}
           <Input
             // Only a person emptying it clears the value: React Aria empties the text itself until a newly picked choice is in its list.
             onInput={(e) => e.currentTarget.value === '' && value && onChange('')}
@@ -156,16 +155,23 @@ export function ComboField({
           </HintText>
         )}
 
-        <Popover size={size} triggerRef={groupRef} style={{ width: groupRef.current?.offsetWidth }}>
+        <Popover size={size} triggerRef={groupRef} style={{ width: groupRef.current?.offsetWidth }} className={cx(header && 'flex flex-col overflow-hidden!')}>
+          {header && (
+            // Pressing it leaves the cursor in the field, or the list would close.
+            <div onMouseDown={(e) => e.preventDefault()} className="shrink-0 px-1.5 pt-0.5 pb-1">
+              {header}
+            </div>
+          )}
           <ListBox
             ref={listRef}
-            className="outline-hidden"
+            // Under a header only the choices scroll, so the arrows never move behind it.
+            className={cx('outline-hidden', header && 'min-h-0 overflow-y-auto')}
             renderEmptyState={() => <p className="px-3 py-2 text-sm text-tertiary">{nothing}</p>}
           >
             {(item: ComboOption) =>
               item.id === ACTION ? (
                 // Stays at the bottom of the open list, over the choices scrolling under it.
-                <SelectItem id={ACTION} label={item.label} icon={action?.icon} className="sticky -bottom-1 z-10 mt-1 border-t border-secondary bg-primary pt-1 pb-1" />
+                <SelectItem id={ACTION} label={item.label} icon={action?.icon} className={cx('sticky z-10 mt-1 border-t border-secondary bg-primary pt-1 pb-1', header ? 'bottom-0' : '-bottom-1')} />
               ) : (
                 <SelectItem id={item.id} label={item.label} isDisabled={item.id === EMPTY} />
               )

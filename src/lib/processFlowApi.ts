@@ -25,6 +25,10 @@ export interface ProcessStep {
   order_number: number;
   pos_x: number | null;
   pos_y: number | null;
+  /** Runs when the record moves into this status; null: when a new one is saved. */
+  on_status_id: number | null;
+  /** A get: when it finds a row, everything is undone and people read this. */
+  stop_message: string | null;
   process: { id: number; code: string; name: string; type: { code: string } | null } | null;
   behaviours: ProcessBehaviour[];
 }
@@ -38,6 +42,8 @@ export interface ProcessTransition {
 }
 
 export interface ProcessFlow {
+  /** The statuses a step can wait for. */
+  statuses: { id: number; name: string; label_name: string | null }[];
   /** Where the main form's node sits on the canvas. */
   main_at: { x: number; y: number } | null;
   steps: ProcessStep[];
@@ -47,7 +53,7 @@ export interface ProcessFlow {
 /** What the builder saves: keys tie transitions and values to steps within one save. */
 export interface ProcessFlowInput {
   main_at: { x: number; y: number } | null;
-  steps: { key: string; process_id: number; x: number; y: number; behaviours: ProcessBehaviour[] }[];
+  steps: { key: string; process_id: number; x: number; y: number; on_status_id: number | null; stop_message: string | null; behaviours: ProcessBehaviour[] }[];
   transitions: { source: string | null; target: string; criteria: ProcessCondition[] }[];
 }
 

@@ -153,7 +153,7 @@ export function MetaTreePicker({
 
   return (
     <div className="space-y-2">
-      <label className="flex items-center gap-2 rounded-lg px-3 py-2 ring-1 ring-primary">
+      <label className="flex items-center gap-2 rounded-lg bg-tertiary px-3 py-2 focus-within:ring-2 focus-within:ring-brand">
         <SearchLg className="size-4 text-fg-quaternary" aria-hidden="true" />
         <input autoFocus value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t('Find metas')} aria-label={t('Find metas')} className="w-full bg-transparent text-sm text-primary outline-none placeholder:text-placeholder" />
       </label>

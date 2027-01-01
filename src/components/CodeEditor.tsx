@@ -296,7 +296,7 @@ export function CodeEditor({
         <div
           className={cx(
             // p-px: the code sits inside the ring, so the line numbers don't cover its edge.
-            'rounded-lg bg-primary p-px shadow-xs ring-1 ring-primary ring-inset',
+            'rounded-lg bg-tertiary p-px ring-1 ring-transparent ring-inset',
             full && 'min-h-0 flex-1',
             isInvalid && 'ring-error_subtle',
             isDisabled && 'bg-disabled_subtle opacity-70',
@@ -440,7 +440,7 @@ function FieldList({ groups, onPick, look, onLook }: { groups: CodeFieldGroup[];
             onChange={(e) => setSearch(e.target.value)}
             placeholder={t('Search')}
             aria-label={t('Search fields')}
-            className="h-8 w-full min-w-0 flex-1 rounded-md bg-primary px-2.5 text-sm text-primary shadow-xs ring-1 ring-primary outline-none ring-inset placeholder:text-placeholder focus:ring-2 focus:ring-brand"
+            className="h-8 w-full min-w-0 flex-1 rounded-md bg-tertiary px-2.5 text-sm text-primary ring-1 ring-transparent outline-none ring-inset placeholder:text-placeholder focus:ring-2 focus:ring-brand"
           />
           <Dropdown.Root>
             <Tooltip title={t('List settings')}>

@@ -1,6 +1,6 @@
-import type { ReactNode, Ref } from "react";
+import { type ReactNode, type Ref, useContext } from "react";
 import type { TextProps as AriaTextProps } from "react-aria-components";
-import { Text as AriaText } from "react-aria-components";
+import { Text as AriaText, TextContext } from "react-aria-components";
 import { cx } from "@/utils/cx";
 
 interface HintTextProps extends AriaTextProps {
@@ -15,10 +15,14 @@ interface HintTextProps extends AriaTextProps {
 }
 
 export const HintText = ({ isInvalid, className, size = "md", ...props }: HintTextProps) => {
+    const slot = isInvalid ? "errorMessage" : "description";
+    const context = useContext(TextContext);
+    // In a field that isn't react-aria's own, what is around (a dialog) may lack the slot, which throws.
+    const hasSlot = !context || !("slots" in context) || !context.slots || slot in context.slots;
     return (
         <AriaText
             {...props}
-            slot={isInvalid ? "errorMessage" : "description"}
+            slot={(hasSlot ? slot : null) as string}
             className={cx(
                 "text-sm text-tertiary",
 

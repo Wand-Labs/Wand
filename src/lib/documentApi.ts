@@ -1,4 +1,5 @@
 import { api, ApiError, downloadFile, tokenStore } from './api';
+import { queryString, type ListQuery } from './dataApi';
 import { t } from '@/i18n';
 
 const BASE_URL = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8000/api';
@@ -56,9 +57,11 @@ export interface TableColumn {
   total: boolean;
 }
 
+export type BandRole = 'report_header' | 'group_header' | 'group_footer' | 'report_footer';
+
 export type Section =
-  | ({ id: string; kind: 'free' } & Band)
-  | { id: string; kind: 'table'; detail: string; numbered: boolean; border: boolean; font_size: number; header_bg: string; totals_label: string; columns: TableColumn[] }
+  | ({ id: string; kind: 'free'; /** A statement's band: what it prints around, and the column of a group's. */ role?: BandRole; group?: string } & Band)
+  | { id: string; kind: 'table'; detail: string; heading: boolean; numbered: boolean; border: boolean; font_size: number; header_bg: string; totals_label: string; columns: TableColumn[] }
   | { id: string; kind: 'text'; text: string; font_size: number; align: Align | 'justify'; space_before: number };
 
 export interface PageSettings {
@@ -126,6 +129,8 @@ export const documentApi = {
    */
   fill: (formMetaId: number, paramId: number, values: Record<string, unknown>, recordId?: string | null) =>
     api<FilledDocument>(`/metas/${formMetaId}/documents/${paramId}`, { method: 'POST', body: JSON.stringify({ values, record_id: recordId || null }) }),
+  /** A statement in its layout, filtered as on screen. */
+  statement: (metaId: number, q: Pick<ListQuery, 'filter' | 'scope'> = {}) => pdf(`/metas/${metaId}/statement/pdf${queryString({ ...q })}`),
   many: (metaId: number, ids: string[]) => pdf(`/metas/${metaId}/pdf?ids=${ids.map(encodeURIComponent).join(',')}`),
   upload: (metaId: number, file: File) => {
     const body = new FormData();

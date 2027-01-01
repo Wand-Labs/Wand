@@ -1,3 +1,4 @@
+import { textOf } from '../lib/richText';
 import { actionLook } from "./actionClass";
 import { usePageTools } from "./pageTools";
 import {
@@ -1210,6 +1211,11 @@ export function GridView({
   );
   const nestedStyle = useMemo((): CSSProperties => ({ width: "var(--view-width, auto)" }), []);
 
+  // band-pin-x: stays put while the rows rubber-band sideways (lib/rubberBand).
+  const stuck = (head: boolean) =>
+    `band-pin-x sticky z-[2] ${head ? "bg-secondary" : "bg-primary group-hover:bg-secondary group-data-[selected]:bg-brand-primary_alt"}`;
+  /** The row buttons' column: always frozen, to the right. */
+  const freezeRight = (head = false) => `right-0 ${stuck(head)} shadow-[inset_1px_0_0_var(--color-border-secondary)]`;
   /** A frozen column's sticky position; i counts every column, the arrow and # included. */
   const freeze = (
     i: number,
@@ -1217,8 +1223,7 @@ export function GridView({
   ): { className: string; style?: CSSProperties } =>
     i < frozen
       ? {
-          // band-pin-x: stays put while the rows rubber-band sideways (lib/rubberBand).
-          className: `band-pin-x sticky z-[2] ${head ? "bg-secondary" : "bg-primary group-hover:bg-secondary group-data-[selected]:bg-brand-primary_alt"} ${i === frozen - 1 ? "shadow-[inset_-1px_0_0_var(--color-border-secondary)]" : ""}`,
+          className: `${stuck(head)} ${i === frozen - 1 ? "shadow-[inset_-1px_0_0_var(--color-border-secondary)]" : ""}`,
           style: frozenStyles[i],
         }
       : { className: "" };
@@ -1425,7 +1430,7 @@ export function GridView({
       ...((row || more) && workflow ? [{ key: "status", label: t("Change status"), icon: GitBranch01, disabled: !row, onSelect: () => row && setChangingStatus(row) }] : []),
       { key: "s1", separator: true as const },
       ...(row && column && value != null && value !== ""
-        ? [{ key: "copy", label: t('Copy {name}', { name: column.label_name || column.param_name }), icon: Copy01, onSelect: () => void navigator.clipboard?.writeText(String(value)) }]
+        ? [{ key: "copy", label: t('Copy {name}', { name: column.label_name || column.param_name }), icon: Copy01, onSelect: () => void navigator.clipboard?.writeText(textOf(column, value)) }]
         : []),
       ...(row && user && row[key] != null
         ? [{ key: "share", label: t("Share to chat"), icon: Send01, onSelect: () => setSharing(shareOf(row, texts)) }]
@@ -1453,7 +1458,7 @@ export function GridView({
 
   /** A row as a chat card: its name and first columns, as shown on screen when the cells were there to read. */
   function shareOf(row: DataRow, texts: Record<string, string> = {}): SharedRecord {
-    const shown = (c: MetaParam) => texts[c.field_path] ?? (row[c.field_path] == null ? "" : String(row[c.field_path]));
+    const shown = (c: MetaParam) => texts[c.field_path] ?? (row[c.field_path] == null ? "" : textOf(c, row[c.field_path]));
     const id = String(row[key]);
     const name = (nameColumn && shown(nameColumn)) || t("Record #{id}", { id });
     return {
@@ -2009,7 +2014,7 @@ export function GridView({
                     );
                   }),
                   ...(showRowActions
-                    ? [<Table.Head key="_actions" id="_actions" />]
+                    ? [<Table.Head key="_actions" id="_actions" aria-label={t("Actions")} className={freezeRight(true)} />]
                     : []),
                 ]}
               </Table.Header>
@@ -2078,7 +2083,12 @@ export function GridView({
                           ? [
                               <Table.Cell
                                 key="_actions"
-                                className={footerCell(columnCount)}
+                                className={cx(
+                                  footerCell(columnCount),
+                                  freezeRight(true),
+                                  "shadow-[inset_1px_0_0_var(--color-border-secondary),inset_0_1px_0_var(--color-border-secondary)]",
+                                  scrolls && "band-pin-y z-[3]",
+                                )}
                               />,
                             ]
                           : []),
@@ -2195,7 +2205,7 @@ export function GridView({
                         )),
                         ...(showRowActions
                           ? [
-                              <Table.Cell key="_actions" className="w-px">
+                              <Table.Cell key="_actions" className={cx(`w-px ${freezeRight()}`, styleOf(row._key).all)}>
                                 {rowButtons(row)}
                               </Table.Cell>,
                             ]

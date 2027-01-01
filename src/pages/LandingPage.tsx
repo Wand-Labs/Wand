@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Button } from '@/components/base/buttons/button';
 import { SlidingButtonGroup } from '@/components/base/button-group/sliding-button-group';
+import { BrandPattern } from '../components/BrandPattern';
 import { Logo, LogoMark } from '../components/AppShell';
 import { setLocale, t, useLocale } from '@/i18n';
 import assetRegister from '../assets/landing/asset-register.png';
@@ -152,8 +153,9 @@ export default function LandingPage() {
         </section>
 
         {/* Close: the action again, with what a new company starts with. */}
-        <section className="landing-band landing-close bg-secondary" aria-labelledby="landing-start">
-          <div className="landing-container landing-close-grid">
+        <section className="landing-band landing-close relative bg-secondary" aria-labelledby="landing-start">
+          <BrandPattern soft />
+          <div className="landing-container landing-close-grid relative">
             <div>
               <h2 id="landing-start" className="landing-section-head font-semibold text-primary">
                 {t('Your first apps are already inside')}

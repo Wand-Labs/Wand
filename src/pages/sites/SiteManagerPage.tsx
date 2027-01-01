@@ -639,7 +639,7 @@ function PublishPanel({ siteId, page, dirty, onPublished }: { siteId: number; pa
             value={scheduleAt}
             min={new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16)}
             onChange={(e) => setScheduleAt(e.target.value)}
-            className="h-9 rounded-lg bg-primary px-3 text-sm text-primary shadow-xs ring-1 ring-primary outline-none ring-inset focus:ring-2 focus:ring-brand"
+            className="h-9 rounded-lg bg-tertiary px-3 text-sm text-primary ring-1 ring-transparent outline-none ring-inset focus:ring-2 focus:ring-brand"
           />
         </label>
         <Button

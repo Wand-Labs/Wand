@@ -1,3 +1,5 @@
+import { RichEditor } from '../components/RichEditor';
+import { isRichText } from '../lib/richText';
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { pageApi, type GridWidgetView } from '../lib/pageApi';
 import { GridWidgetRows, useWidgetValues } from './GridWidgetRows';
@@ -950,6 +952,10 @@ function LineControl({
 
   if (f.data_type === 'map') {
     return <LineMapField isDisabled={isDisabled} label={label} value={String(value ?? '')} error={error} isRequired={f.is_required} onChange={onChange} />;
+  }
+
+  if (isRichText(f)) {
+    return <RichEditor {...common} compact isDisabled={isDisabled} value={String(value ?? '')} onChange={onChange} />;
   }
 
   if (f.data_type === 'decimal' && numeric(f)) {

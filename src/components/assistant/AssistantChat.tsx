@@ -227,7 +227,7 @@ export function AssistantThread({ chat, compact = false, autoFocus = true }: { c
           aria-label={t('Message to the assistant')}
           maxLength={8000}
           autoFocus={autoFocus}
-          className="max-h-40 min-h-10 flex-1 resize-none rounded-lg bg-primary px-3 py-2 text-sm text-primary shadow-xs ring-1 ring-primary outline-hidden ring-inset placeholder:text-placeholder focus:ring-2 focus:ring-brand"
+          className="max-h-40 min-h-10 flex-1 resize-none rounded-lg bg-tertiary px-3 py-2 text-sm text-primary ring-1 ring-transparent outline-hidden ring-inset placeholder:text-placeholder focus:ring-2 focus:ring-brand"
           style={{ fieldSizing: 'content' } as CSSProperties}
         />
         <Button type="submit" size={compact ? 'sm' : 'md'} iconLeading={Send01} isDisabled={!draft.trim() || busy} aria-label={t('Send')} />

@@ -14,6 +14,7 @@ import { Input, InputBase } from '@/components/base/input/input';
 import { InputGroup } from '@/components/base/input/input-group';
 import { NativeSelect } from '@/components/base/select/select-native';
 import { TextArea } from '@/components/base/textarea/textarea';
+import { isRichText } from '../../lib/richText';
 import { Toggle } from '@/components/base/toggle/toggle';
 import { Tooltip } from '@/components/base/tooltip/tooltip';
 import { ConfirmDialog, Modal } from '../../components/Modal';
@@ -57,6 +58,7 @@ function saveRowsView(view: RowsView) {
 /** Every render_type the views and the seeded metas use, with what each draws. */
 const RENDER_TYPES: [string, string][] = [
   ['textarea', 'Text area: several lines'],
+  ['editor', 'Text editor: headings, bold, lists and links'],
   ['email', 'Email: checked as an email address'],
   ['secret', 'Secret: kept encrypted and never shown again'],
   ['money', 'Money: amount with 2 decimals'],
@@ -120,6 +122,10 @@ function configHint(dataType: string, ownerType?: string | null): string {
 
 export const MULTISELECT_HINT = 'Picks several records in one field and saves each as a line. Refers to a form or model that describes a line and has a lookup field.';
 export const LAYOUT_HINT = 'Section: a titled part. Tabs and sidebar: each section inside is one tab. Columns: each thing inside is one column. Any of them goes inside any other.';
+
+/** Text drawn as a text editor, offered among the data types. */
+export const isEditor = (p: { data_type?: string | null; render_type?: string | null }) => p.data_type === 'text' && isRichText(p);
+export const EDITOR_TYPE = () => ({ label: t('text editor'), value: 'text:editor' });
 
 function rowLabel(p: MetaParam): string {
   return p.label_name || p.param_name || p.field_path;
@@ -871,13 +877,13 @@ export function MetaParamsPanel({ meta, options }: { meta: Meta; options: MetaOp
                   <NativeSelect
                     label={t("Data type")}
                     labelTooltip={t("What kind of value it holds. Decides the input (text, number, date picker, toggle…), how it is formatted and checked, and which settings below apply.")}
-                    value={layout ? `layout:${layoutKind(form)}` : isMultiselect(form) ? 'detail:multiselect' : form.data_type}
+                    value={layout ? `layout:${layoutKind(form)}` : isMultiselect(form) ? 'detail:multiselect' : isEditor(form) ? 'text:editor' : form.data_type}
                     onChange={(e) => {
                       const [type, kind] = e.target.value.split(':');
-                      setForm((f) => ({ ...f, data_type: type, render_type: kind ?? (isLayout(f) || isMultiselect(f) ? '' : f.render_type) }));
+                      setForm((f) => ({ ...f, data_type: type, render_type: kind ?? (isLayout(f) || isMultiselect(f) || isEditor(f) ? '' : f.render_type) }));
                     }}
                     hint={fe('data_type') ?? (layout ? t(LAYOUT_HINT) : isMultiselect(form) ? t(MULTISELECT_HINT) : undefined)}
-                    options={[...(laysOut ? LAYOUTS.map((k) => ({ label: t('{name} (holds fields)', { name: t(LAYOUT_NAMES[k]) }), value: `layout:${k}` })) : []), ...dataTypes.filter((item) => item !== 'layout').map((item) => ({ label: item === 'subgrid' && meta.type?.code === 'model' ? t('subgrid (workspace section)') : item, value: item })), ...(laysOut || isMultiselect(form) ? [{ label: t('multiselect'), value: 'detail:multiselect' }] : [])]}
+                    options={[...(laysOut ? LAYOUTS.map((k) => ({ label: t('{name} (holds fields)', { name: t(LAYOUT_NAMES[k]) }), value: `layout:${k}` })) : []), ...dataTypes.filter((item) => item !== 'layout').flatMap((item) => [{ label: item === 'subgrid' && meta.type?.code === 'model' ? t('subgrid (workspace section)') : item, value: item }, ...(item === 'text' ? [EDITOR_TYPE()] : [])]), ...(laysOut || isMultiselect(form) ? [{ label: t('multiselect'), value: 'detail:multiselect' }] : [])]}
                   />
                 )}
               </div>

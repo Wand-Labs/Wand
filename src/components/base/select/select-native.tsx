@@ -42,21 +42,20 @@ export const NativeSelect = ({ label, hint, options, className, selectClassName,
     const hintId = `select-native-hint-${id}`;
 
     return (
-        <div className={cx("w-full in-data-input-wrapper:w-max", label && "float-room", className)}>
-            {/* A select always shows a choice, so its label stays risen in the outline (styles/floating-label.css). */}
-            <div className={cx("relative grid w-full items-center", label && "float-field")}>
-                {label && (
-                    <Label floating htmlFor={selectId} id={selectId} tooltip={labelTooltip} isOptional={isOptional}>
-                        {label}
-                    </Label>
-                )}
+        <div className={cx("w-full in-data-input-wrapper:w-max", className)}>
+            {label && (
+                <Label htmlFor={selectId} id={selectId} tooltip={labelTooltip} isOptional={isOptional} className="mb-1.5">
+                    {label}
+                </Label>
+            )}
+            <div className="relative grid w-full items-center">
                 <select
                     {...props}
                     id={selectId}
                     aria-describedby={hintId}
                     aria-labelledby={selectId}
                     className={cx(
-                        "appearance-none rounded-lg bg-primary font-medium text-primary shadow-xs ring-1 ring-primary outline-hidden transition duration-100 ease-linear ring-inset placeholder:text-fg-quaternary focus-visible:ring-2 focus-visible:ring-brand disabled:cursor-not-allowed disabled:opacity-50",
+                        "appearance-none rounded-lg bg-tertiary font-medium text-primary ring-1 ring-transparent outline-hidden transition duration-100 ease-linear ring-inset placeholder:text-fg-quaternary focus-visible:ring-2 focus-visible:ring-brand disabled:cursor-not-allowed disabled:opacity-50",
 
                         styles[size].root,
 
