@@ -1102,7 +1102,7 @@ function SectionInspector({
                 aria-label={t("Column heading")}
                 value={c.label}
                 onChange={(e) => setColumn(c.id, { label: e.target.value })}
-                className="min-w-0 flex-1 rounded-md bg-primary px-2 py-1 text-xs font-medium text-primary ring-1 ring-primary outline-none ring-inset focus:ring-2 focus:ring-brand"
+                className="min-w-0 flex-1 rounded-md bg-tertiary px-2 py-1 text-xs font-medium text-primary ring-1 ring-transparent outline-none ring-inset focus:ring-2 focus:ring-brand"
               />
               <ToolButton label={t("Move left")} icon={ArrowUp} onClick={() => moveColumn(i, -1)} />
               <ToolButton label={t("Move right")} icon={ArrowDown} onClick={() => moveColumn(i, 1)} />
@@ -1261,7 +1261,7 @@ function ImageUpload({ metaId, src, onChange, label }: { metaId: number; src: st
 
 // ---------------------------------------------------------------- small controls
 
-const field = 'w-full rounded-md bg-primary px-2 py-1 text-sm text-primary ring-1 ring-primary outline-none ring-inset focus:ring-2 focus:ring-brand';
+const field = 'w-full rounded-md bg-tertiary px-2 py-1 text-sm text-primary ring-1 ring-transparent outline-none ring-inset focus:ring-2 focus:ring-brand';
 
 function Group({ title, actions, children }: { title: string; actions?: ReactNode; children: ReactNode }) {
   return (

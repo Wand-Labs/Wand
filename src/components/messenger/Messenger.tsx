@@ -703,7 +703,7 @@ export function Conversation({
           aria-label={t('Message')}
           placeholder={t('Write a message')}
           maxLength={5000}
-          className="max-h-32 min-h-9 flex-1 resize-none rounded-lg bg-primary px-3 py-2 text-sm text-primary shadow-xs ring-1 ring-primary outline-none ring-inset field-sizing-content placeholder:text-placeholder focus:ring-2 focus:ring-brand"
+          className="max-h-32 min-h-9 flex-1 resize-none rounded-lg bg-tertiary px-3 py-2 text-sm text-primary ring-1 ring-transparent outline-none ring-inset field-sizing-content placeholder:text-placeholder focus:ring-2 focus:ring-brand"
         />
         <AriaButton
           type="submit"

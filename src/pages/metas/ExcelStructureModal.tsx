@@ -11,7 +11,7 @@ import { cx } from '@/utils/cx';
 import { t } from '@/i18n';
 
 const message = (err: unknown, fallback: string) => (err instanceof ApiError ? err.message : fallback);
-const field = 'rounded-md bg-primary px-2 py-1 text-sm text-primary shadow-xs ring-1 ring-primary ring-inset outline-none focus:ring-2 focus:ring-brand';
+const field = 'rounded-md bg-tertiary px-2 py-1 text-sm text-primary ring-1 ring-transparent ring-inset outline-none focus:ring-2 focus:ring-brand';
 const letter = (i: number): string => (i < 26 ? String.fromCharCode(65 + i) : letter(Math.floor(i / 26) - 1) + String.fromCharCode(65 + (i % 26)));
 const filled = (v: Cell) => v !== null && String(v).trim() !== '';
 /** Column letters to a 0-based index: A → 0, AA → 26. */

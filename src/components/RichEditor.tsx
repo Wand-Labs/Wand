@@ -145,8 +145,8 @@ export function RichEditor({
       <div
         data-invalid={isInvalid || undefined}
         className={cx(
-          'group/editor w-full rounded-lg bg-primary shadow-xs ring-1 ring-inset focus-within:ring-2',
-          isInvalid ? 'ring-error_subtle focus-within:ring-error' : 'ring-primary focus-within:ring-brand',
+          'group/editor w-full rounded-lg bg-tertiary ring-1 ring-inset focus-within:ring-2',
+          isInvalid ? 'ring-error_subtle focus-within:ring-error' : 'ring-transparent focus-within:ring-brand',
           isDisabled && 'bg-secondary',
         )}
       >
@@ -165,7 +165,7 @@ export function RichEditor({
                   onClick={() => press(tool)}
                   className={cx(
                     'flex size-7 items-center justify-center rounded-md outline-focus-ring focus-visible:outline-2',
-                    on[tool.label] ? 'bg-active text-fg-secondary' : 'text-fg-quaternary hover:bg-primary_hover hover:text-fg-secondary',
+                    on[tool.label] ? 'bg-primary text-fg-secondary' : 'text-fg-quaternary hover:bg-primary_hover hover:text-fg-secondary',
                   )}
                 >
                   {tool.icon ? <tool.icon className="size-4" aria-hidden="true" /> : <span className="text-sm font-semibold tabular-nums">{tool.text}</span>}

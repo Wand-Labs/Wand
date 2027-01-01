@@ -60,7 +60,7 @@ export function IconPicker({ label, tooltip, isOptional, icons, value, onChange,
           aria-label={label ? undefined : t('Icon')}
           className={({ isFocusVisible }) =>
             cx(
-              'relative flex w-full cursor-pointer items-center justify-start rounded-lg bg-primary text-left shadow-xs ring-1 ring-primary outline-hidden transition duration-100 ease-linear ring-inset',
+              'relative flex w-full cursor-pointer items-center justify-start rounded-lg bg-tertiary text-left ring-1 ring-transparent outline-hidden transition duration-100 ease-linear ring-inset',
               sizes[size].root,
               (isFocusVisible || isOpen) && 'ring-2 ring-brand',
               isInvalid && 'ring-error_subtle',

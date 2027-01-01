@@ -587,7 +587,7 @@ export function ReplaceMetaModal({ target, metas, onClose, onDone }: { target: M
           </>
         ) : (
           <>
-            <label className="flex items-center gap-2 rounded-lg px-3 py-2 ring-1 ring-primary">
+            <label className="flex items-center gap-2 rounded-lg bg-tertiary px-3 py-2 focus-within:ring-2 focus-within:ring-brand">
               <SearchLg className="size-4 text-fg-quaternary" aria-hidden="true" />
               <input
                 autoFocus

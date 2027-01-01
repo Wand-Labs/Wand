@@ -171,7 +171,7 @@ function TimeFieldPicker({
         ref={group}
         className={({ isFocusWithin }) =>
           cx(
-            'relative flex w-full items-center rounded-lg bg-primary shadow-xs ring-1 ring-primary transition-shadow duration-100 ease-linear ring-inset',
+            'relative flex w-full items-center rounded-lg bg-tertiary ring-1 ring-transparent transition-shadow duration-100 ease-linear ring-inset',
             isFocusWithin && 'ring-2 ring-brand',
             isInvalid && (isFocusWithin ? 'ring-2 ring-error' : 'ring-error_subtle'),
           )

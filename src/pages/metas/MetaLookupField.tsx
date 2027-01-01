@@ -74,7 +74,7 @@ export function MetaLookupField({
           {label}
         </Label>
       )}
-      <div className="flex items-center gap-1 rounded-lg bg-primary shadow-xs ring-1 ring-primary ring-inset">
+      <div className="flex items-center gap-1 rounded-lg bg-tertiary ring-1 ring-transparent ring-inset">
         <button
           type="button"
           aria-labelledby={label ? id : undefined}

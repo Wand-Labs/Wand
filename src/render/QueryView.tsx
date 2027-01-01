@@ -52,7 +52,7 @@ export function QueryView({ def, defaults }: { def: MetaDef; defaults?: Record<s
             <label key={p} className="text-sm">
               <span className="mb-1 block font-medium text-secondary">{p.replace(/_/g, ' ')}</span>
               <input
-                className="rounded-md bg-primary px-2.5 py-1.5 text-sm text-primary shadow-xs ring-1 ring-primary ring-inset outline-none focus:ring-2 focus:ring-brand"
+                className="rounded-md bg-tertiary px-2.5 py-1.5 text-sm text-primary ring-1 ring-transparent ring-inset outline-none focus:ring-2 focus:ring-brand"
                 value={values[p] ?? ''}
                 placeholder={t("Any")}
                 onChange={(e) => setValues((v) => ({ ...v, [p]: e.target.value }))}

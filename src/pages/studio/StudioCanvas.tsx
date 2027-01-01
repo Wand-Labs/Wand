@@ -565,7 +565,7 @@ function fieldSpan(v: { data_type?: string | null; render_type?: string | null; 
 
 function FieldMock({ p, ctx }: { p: ParamNode; ctx: CanvasCtx }) {
   const v = p.values;
-  const box = 'flex h-10 items-center gap-2 rounded-lg bg-primary px-3 text-sm text-placeholder shadow-xs ring-1 ring-primary ring-inset';
+  const box = 'flex h-10 items-center gap-2 rounded-lg bg-tertiary px-3 text-sm text-placeholder ring-1 ring-transparent ring-inset';
   const options = (v.json_config as { options?: unknown })?.options;
   switch (v.data_type) {
     case 'boolean':
@@ -658,7 +658,7 @@ function LinesMock({ formId, foreignKey }: { formId: number; foreignKey?: unknow
             <td className="py-1.5 pl-3 text-xs text-quaternary">1</td>
             {columns.map((c) => (
               <td key={c.field_path} className={cx('px-1.5 py-1.5', lineCellWidth(c))}>
-                <div className="h-9 rounded-lg bg-primary shadow-xs ring-1 ring-primary ring-inset" />
+                <div className="h-9 rounded-lg bg-tertiary ring-1 ring-transparent ring-inset" />
               </td>
             ))}
           </tr>

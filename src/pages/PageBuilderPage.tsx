@@ -51,7 +51,7 @@ export default function PageBuilderPage() {
           {pages && pages.length > 0 && (
             <select
               aria-label={t('Open a page')}
-              className="rounded-md bg-primary px-2.5 py-1 text-sm text-primary ring-1 ring-primary ring-inset outline-none focus:ring-2 focus:ring-brand"
+              className="rounded-md bg-tertiary px-2.5 py-1 text-sm text-primary ring-1 ring-transparent ring-inset outline-none focus:ring-2 focus:ring-brand"
               value={current?.id ?? ''}
               onChange={(e) => navigate(e.target.value ? `/page-builder/${e.target.value}` : '/page-builder')}
             >
