@@ -28,7 +28,7 @@ import { GlBalance, GlEntrySection } from './GlEntry';
 import { applyFormulas, formulaOf } from './formula';
 import { isHidden, isLocked, isNeeded, readsPicked, RuleVars } from './fieldRules';
 import { applyRules } from './ruleEffects';
-import { autonumberFields, autonumberOf, detailParams, filledFrom, isMultiselect, isOneToOne, optionsOf, primaryKey, title, useDetailTree, useMetaDef, visibleParams } from './definitions';
+import { autonumberFields, autonumberOf, detailParams, filledFrom, isMultiselect, isOneToOne, loadRecord, optionsOf, primaryKey, title, useDetailTree, useMetaDef, visibleParams } from './definitions';
 import { startValues, toPayload, type Values } from './formValues';
 import { withLookupRows, type LookupRowCache } from './lookupRows';
 import { useDrilldown } from './drilldown';
@@ -140,7 +140,7 @@ export function FormView({
   onSaved?: (row: DataRow, next?: 'new') => void;
   onCancel?: () => void;
 }) {
-  const { def, error: defError } = useMetaDef(metaId);
+  const { def, error: defError } = useMetaDef(metaId, recordId);
   const config = def?.meta.json_config ?? {};
   const printId = typeof config.print_meta_id === 'number' ? config.print_meta_id : null;
   const { def: printDef } = useMetaDef(printId);
@@ -381,7 +381,7 @@ export function FormView({
         return start(startValues(fields, null, { ...defaults, ...values }), { ...freshLines(), ...brought });
       }, fail);
     } else {
-      Promise.all([dataApi.get(def.meta.id, currentId), filled]).then(([row, values]) => {
+      Promise.all([loadRecord(def.meta.id, currentId), filled]).then(([row, values]) => {
         if (!live) return;
         setLockedBy(typeof row._locked === 'string' ? row._locked : null);
         opened.current = Object.fromEntries(Object.entries({ ...row, ...values }).filter(([, v]) => typeof v !== 'object' || v === null));

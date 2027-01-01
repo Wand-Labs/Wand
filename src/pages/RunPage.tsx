@@ -41,7 +41,7 @@ export default function RunPage() {
   useEffect(() => {
     let live = true;
     const missing = (err: unknown) => !byId || (err instanceof ApiError && (err.status === 404 || err.status === 403));
-    const lookup = byId ? loadDef(Number(key)).then((def) => def.meta) : dataApi.metaByCode(key).then((meta) => ({ id: meta.id, code: key }));
+    const lookup = byId ? loadDef(Number(key), new URLSearchParams(search).get('record')).then((def) => def.meta) : dataApi.metaByCode(key).then((meta) => ({ id: meta.id, code: key }));
     lookup.then(
       (meta) => live && setFound({ key, id: meta.id, code: meta.code }),
       (err) => live && setFound({ key, id: missing(err) ? null : Number(key) }),
@@ -49,6 +49,7 @@ export default function RunPage() {
     return () => {
       live = false;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the record in the address only saves a request
   }, [key, byId]);
   // Just moved from its id to its code: already known.
   const metaId = found && (found.key === key || found.code === key) ? found.id : undefined;
